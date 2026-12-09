@@ -14,6 +14,7 @@ import { findSession, scanSessions, type FoundSession } from '../sessions.js';
 import { studioPack } from '../export.js';
 import { BusyError, InputError, readChat, type RollInput } from '../orchestrator.js';
 import { LockedError } from '../bridge/lock.js';
+import { studioCommand } from '../bridge/studio-cli.js';
 import { readSite, SiteError, sitePaths } from '../sites.js';
 import type { Orchestrator } from '../orchestrator.js';
 
@@ -48,13 +49,13 @@ function commandsFor( found: FoundSession ): StudioDetail[ 'commands' ] {
 	const record = found.record!;
 	const q = ( s: string ) => ( /^[\w./-]+$/.test( s ) ? s : `'${ s.replace( /'/g, "'\\''" ) }'` );
 	const out = [
-		{ label: 'Rolled with', command: `composer design -- --roll --brief=FILE --seed=${ record.seed } --studio=${ q( dir ) }` },
-		{ label: 'Measured with', command: `npm run studio -- render ${ q( dir ) }` },
+		{ label: 'Rolled with', command: `${ studioCommand() } roll --brief=FILE --seed=${ record.seed } --studio=${ q( dir ) }` },
+		{ label: 'Measured with', command: `${ studioCommand() } render --studio=${ q( dir ) }` },
 	];
 	if ( found.summary.source === 'studio' && ! record.picked ) {
 		const survivors = record.critic?.picked ?? [];
 		for ( const id of survivors ) {
-			out.push( { label: `Owner picks ${ id }`, command: `composer design -- --pick=${ id } --studio=${ q( dir ) }` } );
+			out.push( { label: `Owner picks ${ id }`, command: `${ studioCommand() } pick --studio=${ q( dir ) } --id=${ id }` } );
 		}
 	}
 	return out;
