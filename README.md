@@ -8,7 +8,7 @@ Create site  →  1 Tell Claude about it  →  2 Claude draws first screens  →
                                            live)
 ```
 
-Why not ask Claude directly? Asked once, an agent draws the same safe page every time. The theme's design studio pushes each design into a different random layout, has each drawn without seeing the others, measures all of them for contrast and phone layout, and has a critic compare them against the "obvious" page. Bench sets that up, gives Claude the steps, and shows you the results.
+Why not ask Claude directly? Asked once, an agent draws the same safe page every time. Bench's design studio pushes each design into a different random layout, has each drawn without seeing the others, measures all of them for contrast and phone layout, and has a critic compare them against the "obvious" page. Bench sets that up, gives Claude the steps, and shows you the results.
 
 ## Start (once per computer)
 
@@ -24,6 +24,8 @@ brew install node php composer
 ```sh
 git clone https://github.com/webmultipliers/blockstudio-bench.git && cd blockstudio-bench && npm install
 ```
+
+`npm install` also downloads the browser Bench takes screenshots with, so the first time takes a few minutes.
 
 3. Start it:
 
@@ -64,7 +66,7 @@ Your sites are listed on Bench's start page. Closing Bench loses nothing: everyt
 
 ## How it works
 
-Bench never re-implements the theme. Every step is one of the theme's own commands. A roll is `composer design -- --roll`, the references are `composer design -- --refs` (your own photos and objects from open museum collections, never a website), the screenshots and checks are `npm run studio -- render`, and a pick is `composer design -- --pick`. Bench runs the pick (and `--more` for four more designs); Claude in VS Code runs the roll and the rest, as the site's `CLAUDE.md` says, keeping what the roll printed as `STEPS.md` in the run folder. Bench polls the designs folders every second and a half and updates the page when anything changes. Bench also has its own runner (`POST /api/studio/run` and friends, with `--agent`), which starts one headless agent process per design; the page does not use it. Exactly what Bench reads from the theme is pinned in [CONTRACT.md](CONTRACT.md).
+Bench owns the design studio, everything before a design is chosen; the theme owns everything after. The studio is one command, `node <blockstudio-bench>/dist/bin/studio.js` (the site's `CLAUDE.md` gives it in full): `roll` makes a run folder with a random starting point per design, `refs` checks and hands out the references (your own photos and objects from open museum collections, never a website), `render` takes the screenshots and checks contrast and the phone layout, `more` rolls four more, and `pick` records your choice in the theme as `docs/design/studio.json` and `docs/design/lineage.json`. From there the theme's own `composer design -- --answers` and `composer check` take over. Bench runs the pick (and `more`); Claude in VS Code runs the roll and the rest, keeping what the roll printed as `STEPS.md` in the run folder. Until Bench 0.5 these were the theme's commands (`composer design -- --roll` and friends); runs made that way still open. Bench polls the designs folders every second and a half and updates the page when anything changes. Bench also has its own runner (`POST /api/studio/run` and friends, with `--agent`), which starts one headless agent process per design; the page does not use it. Exactly what Bench reads from the theme is pinned in [CONTRACT.md](CONTRACT.md).
 
 What the designers can still see: your Claude Code user settings and memory (for example `~/.claude/CLAUDE.md`). Designers and critic also share one model's habits.
 
@@ -74,13 +76,13 @@ What the designers can still see: your Claude Code user settings and memory (for
 - Every API call needs the per-launch token that the page carries, a matching `Host` header, and no foreign `Origin`.
 - Designs are agent-written HTML. They are shown in sandboxed iframes with scripts off, served with `Content-Security-Policy: sandbox`.
 - Files are read only inside run folders. Bench refuses `..` and symlinks that lead out.
-- Processes start without a shell. Only `composer`, `npm`, the chosen agent and `code` are ever started.
+- Processes start without a shell. Only `git`, `php`, `composer`, `npm`, Bench's own studio (with this Node), the chosen agent and `code` are ever started.
 - Bench strips secrets from the live log before sending it to the page.
 
 ## Develop
 
 ```sh
-npm test            # vitest: contract, guard, redaction, the API, the run loop with stand-ins
+npm test            # vitest: contract, guard, redaction, the API, the run loop with stand-ins, the studio (render runs when Chromium is installed)
 npm run typecheck
 npm run build
 npm run dev:client  # Vite on 5173, proxying /api to a Bench on 4173

@@ -25,14 +25,27 @@ export interface Candidate {
 	refs?: string[];
 	fonts?: string[];
 	group?: string;
-	verdict?: 'kept' | 'cut';
+	verdict?: 'kept' | 'refine' | 'cut';
 	reason?: string;
 }
 
 export interface StudioRecord {
 	seed: number;
 	isolation: Isolation;
-	references: { asked: number; loaded: number };
+	/**
+	 * `{ asked, loaded }` from the roll; `refs` adds what it accepted, refused
+	 * and warned about (theme 0.12 runs carry those without `loaded`).
+	 */
+	references: {
+		asked: number;
+		loaded?: number;
+		owner?: number;
+		accepted?: number;
+		refused?: { id: string; file?: string; why: string[] }[];
+		warnings?: string[];
+	};
+	/** `blockstudio-bench <version>` on a run Bench rolled; absent on one the theme rolled. */
+	made_by?: string;
 	candidates: Candidate[];
 	picked: string | null;
 	critic?: { picked: string[]; apart: string };
