@@ -1,8 +1,7 @@
 /**
  * The words each studio process is started with. Bench writes them, so the
  * agent running the studio adds nothing of its own, and nothing about how
- * the theme is built reaches a designer. Moved from blockstudio-theme 0.12.0
- * (scripts/design/lib.php studio_prompt(), scripts/design/studio.mjs).
+ * the theme is built reaches a designer.
  */
 import { ROLL_AXES } from './roll.js';
 

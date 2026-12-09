@@ -55,9 +55,9 @@ Work in ${ w.theme }. Read its AGENTS.md and docs/playbook.md first and follow t
 
 The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ names.join( ' and ' ) }. The run is kept in docs/design/studio.json.
 
-For ${ two ? 'each chosen design' : 'the chosen design' }:
-1. Look at desktop.png and phone.png in its folder, and read its thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.
-2. Write a proposal from it as the playbook says (concept, tokens, header, home sections, inner pages), and draw its sketch with \`composer design -- --answers=<file> --sketch=<name>\`.
+The playbook asks for two proposals and lets me pick between them. Grow them from ${ two ? 'the two designs I chose' : `the design I chose and one other design the run kept, in a different layout (never the control)` }:
+1. For each, look at desktop.png and phone.png in its folder, and read its thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.
+2. Write each proposal as the playbook says (concept, tokens, header, home sections, inner pages), and draw its sketch with \`composer design -- --answers=<file> --sketch=<name>\`.
 
-Show me ${ two ? 'both sketches' : 'the sketch' }. When I say go, apply ${ two ? 'the one I choose' : 'it' } with \`composer design -- --answers=<file>\`, build the blocks it needs, and run \`composer check\` until it passes.`;
+Show me both sketches. When I say which, apply it with \`composer design -- --answers=<file>\`, build the blocks it needs, and run \`composer check\` until it passes.`;
 }

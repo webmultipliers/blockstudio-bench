@@ -7,8 +7,7 @@
  * candidate that fails is not shown to the critic. One whose fonts did not
  * load is `unmeasured`, not passed: the numbers would be a fallback font's.
  * Run again after the critic has written `critic/verdict.json` to put the
- * verdicts on the contact sheet. Moved from blockstudio-theme 0.12.0
- * (scripts/design/studio.mjs).
+ * verdicts on the contact sheet.
  *
  * The browser is Playwright's Chromium (`npm install` in Bench fetches it);
  * BENCH_CHROMIUM names another Chromium binary to use instead.
@@ -20,7 +19,7 @@ import type { Candidate } from '../../shared/types.js';
 import { readRun, StudioError, writeJson } from './commands.js';
 import { refinePrompt } from './prompts.js';
 
-/** The two profiles the theme's browser tests use, by the names its playwright.config.js gives them. */
+/** Bench's two device profiles (Playwright device names). Chosen to match the widths a theme is usually tested at; nothing reads them from the theme. */
 export const PROFILES = { desktop: 'Desktop Chrome', phone: 'Pixel 7' } as const;
 type Profile = keyof typeof PROFILES;
 

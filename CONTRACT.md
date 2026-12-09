@@ -3,8 +3,9 @@
 Bench owns the design studio (since Bench 0.5): everything that happens
 before the owner chooses a design. `blockstudio-theme` owns everything
 after. This file pins the line between them: the files the studio writes,
-the two files the pick hands to the theme, and the theme commands Bench
-still runs. When either side changes one of these, this file and
+the two files the pick hands to the theme, and every other point where
+Bench touches a theme (listed in full under "Every point where Bench
+touches the theme"; anything not listed there is a violation). When either side changes one of these, this file and
 `src/server/contract.ts` change in the same pull request.
 
 | | |
@@ -38,21 +39,74 @@ tool drew for that seed. Runs rolled by the theme still open; they carry no
 a folder. With it set, `roll` records `isolation: "process"`; without it,
 `"prompt-only"`.
 
-Device profiles are the theme's two browser-test profiles: `desktop`
-(Playwright's "Desktop Chrome") and `phone` ("Pixel 7"). Picture files are
-named after them. The browser is Playwright's Chromium, installed by
+Device profiles are Bench's own: `desktop` (Playwright's "Desktop
+Chrome") and `phone` ("Pixel 7"). They happen to match the theme's
+browser-test profiles; nothing reads them from the theme. Picture files
+are named after them. The browser is Playwright's Chromium, installed by
 `npm install` in Bench (`BENCH_CHROMIUM` names another).
 
-## What Bench needs from the theme
+## Every point where Bench touches the theme
 
-All run from the site's `theme/`, `shell: false`.
+This list is exhaustive. Bench knows nothing else about a theme's files,
+commands or structure.
 
-| Command | What it does | Reads from the hand-off |
-| --- | --- | --- |
-| `php scripts/new-project.php --name --slug --ns` | Makes the clone the site's own theme | |
-| `composer design -- --answers=FILE [--sketch=NAME]` | Writes the seed (or only a sketch) and applies it | `docs/design/studio.json` `seed` and `picked`, recorded in `design.json` as `roll` |
-| `composer design -- --credits` | Writes `pages/credits` | `docs/design/lineage.json` entries marked `ships` |
-| `composer check` | Repo rules, PHPUnit, PHPCS, PHPStan; fails on a shipped reference or an uncredited shipped asset in `docs/design/lineage.json` | `docs/design/lineage.json` |
+**Commands Bench runs**, from the site's `theme/`, `shell: false`, only
+while making a site:
+
+| Command | Why |
+| --- | --- |
+| `php scripts/new-project.php --name --slug --ns` | Makes the clone the site's own theme. `--ns` is never `starter`, the theme's placeholder namespace. |
+| `composer update --lock --no-interaction --no-ansi --no-progress` | Installs the theme's PHP tools for the agent that builds it. |
+
+**Files Bench reads**:
+
+| File | Why |
+| --- | --- |
+| `style.css` (`Version:` only) | The version range above. |
+| `AGENTS.md` and `style.css` existing | Recognising a theme folder: `roll` refuses a run inside one, `pick` finds `<site>/theme`. |
+| `docs/design/studio.json` | Read back to show which run a site picked. Bench wrote it. |
+
+**Files Bench writes**: at `pick`, and only then, `docs/design/studio.json`
+and `docs/design/lineage.json` (shapes below). Nothing else in a theme,
+ever. When the owner chooses two designs, Bench picks each in turn, the
+first chosen last, so the theme holds the first chosen.
+
+**What Bench's words tell the agent to use** (the site's `CLAUDE.md` and
+the build prompt; Bench never runs these itself): `theme/AGENTS.md`,
+`theme/docs/playbook.md`, `composer design -- --answers=FILE
+[--sketch=NAME]` and `composer check`.
+
+**What the theme takes from the hand-off**: `studio.json` `seed` (integer)
+and `picked` (a candidate id), which `--answers` records in `design.json`
+as `roll`; and `lineage.json` `entries`, which `--credits` and
+`composer check` read. The theme reads nothing else of a run, and nothing
+of Bench.
+
+## `lineage.json`
+
+Written by `refs` in the run folder; merged into the theme's
+`docs/design/lineage.json` by `pick`.
+
+```ts
+interface Lineage {
+  entries: LineageEntry[];
+}
+
+interface LineageEntry {
+  id: string;                       // own-NNN or rN; pick merges by it
+  kind: 'owner' | 'reference';
+  ships: boolean;                   // Bench always writes false
+  credit?: string;                  // never written by Bench
+  // and what Bench recorded about the input: file, what, photographer,
+  // basis, source, object_id, title, creator, licence, licence_url, ...
+}
+```
+
+`ships` and `credit` belong to the theme. The agent building the site
+sets them for an asset the site uses; a repeat `pick` keeps the theme's
+values for an entry that already exists. The theme's check fails on a
+`kind: "reference"` entry with `ships: true`, and on a shipped entry with
+no `credit`.
 
 ## `studio.json`
 
@@ -121,9 +175,9 @@ It reports them as `measured.result` and a list of sentences in
 `measured.why`. There are no check keys. Bench shows the result and each
 sentence as written, and does not parse them into its own categories.
 
-The other rules of `docs/design/brief.md` (true copy, no stock photographs,
-open-licence fonts, the action findable) are left to the critic and the
-owner; keyboard and disclosure behaviour is measured only later, by the
+The other rules of Bench's designer brief (`src/server/studio/brief.ts`:
+true copy, no stock photographs, open-licence fonts, the action findable)
+are left to the critic and the owner; keyboard and disclosure behaviour is measured only later, by the
 theme's browser tests on a real site.
 
 ## Versioning
@@ -137,20 +191,21 @@ The theme emits no `schema_version`. Bench therefore:
 3. refuses any `studio.json` or `verdict.json` that carries a
    `schema_version` it does not know, rather than guess.
 
-## Where the spec and the theme differ
+## Where the spec and the studio differ
 
-The Bench spec (December 2026) assumed shapes the theme did not ship.
-Bench follows the theme. Each gap, and what would close it:
+The Bench spec (December 2026) assumed shapes the studio did not ship when
+it was still the theme's (0.11.1). Bench kept the shipped shapes, so runs
+from that time still open. Each gap:
 
-| Spec | Theme 0.11.1 | Bench today |
+| Spec | Studio as shipped | Bench today |
 | --- | --- | --- |
 | `schema_version: '0.11.0'` in `studio.json` and `verdict.json` | none | version range + shape check (above) |
 | `/tmp/studio-<seed>/` | `$TMPDIR/design-studio-<seed>/` or any `--studio` | scans both names, plus `--studio` folders |
-| Verdict: `layout_group`, `close_to_control`, `differing_axes`, `survivors`, `retry_recommended`, `similarity_notes` | `group`, `verdict`, `reason`, `picked`, `apart` | shows the theme's fields; derives nothing |
+| Verdict: `layout_group`, `close_to_control`, `differing_axes`, `survivors`, `retry_recommended`, `similarity_notes` | `group`, `verdict`, `reason`, `picked`, `apart` | shows those fields; derives nothing |
 | Keyed check output for 7 rules | `measured.result` + sentences, 4 machine checks | shows the sentences verbatim |
-| `cut_by: "playwright"`, `promoted: true` | not recorded | badges a failed measurement as such from `measured.result`; promote waits for the theme to record it |
+| `cut_by: "playwright"`, `promoted: true` | not recorded | badges a failed measurement as such from `measured.result`; promote is not recorded |
 | `isolation: 'process' \| 'api'` | `'process' \| 'prompt-only'` | `prompt-only` shows the "Non-isolated fallback run" warning |
-| `studio.lock` | not written by the theme | Bench-owned; held while the page runs `more` or `pick` |
+| `studio.lock` | not written | Bench-owned; held while the page runs `more` or `pick` |
 | `composer design -- --answers=... --apply` copies `studio.json` | `--answers` carries the roll | Bench's `pick` writes the theme's copy |
 
 ## Site folders

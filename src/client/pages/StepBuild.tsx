@@ -29,8 +29,8 @@ export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; 
 					</div>
 				</li>
 				<li>
-					<p className="text-sm font-semibold">3. Look at the sketch it shows you and say go</p>
-					<p className="mt-1 text-sm text-stone-600">It applies the design, builds the blocks and runs the theme's checks until they pass. Come back to Bench for the next site.</p>
+					<p className="text-sm font-semibold">3. Look at the two sketches it shows you and say which one</p>
+					<p className="mt-1 text-sm text-stone-600">It applies that one, builds the blocks and runs the theme's checks until they pass. Come back to Bench for the next site.</p>
 				</li>
 			</ol>
 		</div>

@@ -196,7 +196,14 @@ describe( 'the commands', () => {
 		pickStudio( studio, 't2', themeBeside( studio ) );
 		const kept = JSON.parse( fs.readFileSync( path.join( site, 'theme', 'docs', 'design', 'studio.json' ), 'utf8' ) );
 		expect( [ kept.seed, kept.picked ] ).toEqual( [ 42, 't2' ] );
-		expect( JSON.parse( fs.readFileSync( path.join( site, 'theme', 'docs', 'design', 'lineage.json' ), 'utf8' ) ).entries ).toHaveLength( 1 );
+		const handed = path.join( site, 'theme', 'docs', 'design', 'lineage.json' );
+		expect( JSON.parse( fs.readFileSync( handed, 'utf8' ) ).entries ).toHaveLength( 1 );
+		// What the theme decided about an input survives a second pick.
+		fs.writeFileSync( handed, JSON.stringify( { entries: [ { id: 'own-1', kind: 'owner', ships: true, credit: 'Photo: the owner.' }, { id: 'r1', kind: 'reference', ships: false } ] } ) );
+		fs.writeFileSync( path.join( studio, 'lineage.json' ), JSON.stringify( { entries: [ { id: 'own-1', kind: 'owner', ships: false, what: 'the shop' }, { id: 'r1', kind: 'reference', ships: false, title: 'A jug' } ] } ) );
+		pickStudio( studio, 't1', themeBeside( studio ) );
+		const after = JSON.parse( fs.readFileSync( handed, 'utf8' ) ).entries;
+		expect( after ).toEqual( [ { id: 'own-1', kind: 'owner', ships: true, what: 'the shop', credit: 'Photo: the owner.' }, { id: 'r1', kind: 'reference', ships: false, title: 'A jug' } ] );
 	} );
 
 	it.runIf( screenshotBrowser() || process.env.CI )( 'renders, measures and passes only what holds up on a phone', async () => {

@@ -76,15 +76,5 @@ export function themeChecks( theme: string, startedFrom: string | null = null ):
 		detail: ! style ? `No theme in ${ theme }` : version ? `${ startedFrom ? 'Started from' : 'Theme' } ${ version }` : 'No Version: in style.css',
 		fix: 'Make a new site; Bench pulls in a theme it reads.',
 	} );
-	// The studio is Bench's own (0.5): the theme needs only to take the pick.
-	const design = read( path.join( theme, 'scripts', 'design.php' ) );
-	checks.push( {
-		id: 'design-tool',
-		label: 'The theme takes a design (composer design -- --answers)',
-		ok: Boolean( design?.includes( "'answers:'" ) ),
-		level: 'error',
-		detail: design?.includes( "'answers:'" ) ? 'present' : 'scripts/design.php is missing or has no --answers',
-		fix: 'Make a new site; Bench pulls in a theme that has it.',
-	} );
 	return { themeVersion: version, checks, ready: checks.every( ( c ) => c.ok ) };
 }

@@ -1,10 +1,10 @@
 /**
  * Finding studio runs on disk. Bench has no database: a run is a folder
- * `studio roll` (or, before theme 0.14, the theme's own studio) wrote, holding studio.json. Folders are found
- * by name (`design-studio-<seed>`, what the theme writes, and
- * `studio-<seed>`, what the Bench spec named) in each site's designs/
- * folder, plus the run each site's theme kept in docs/design/studio.json
- * after a pick.
+ * `studio roll` wrote, holding studio.json (runs rolled by an older theme's
+ * own studio read the same). Folders are found by name (`design-studio-<seed>`,
+ * or `studio-<seed>` as the Bench spec named it) in each site's designs/
+ * folder, plus the hand-off copy Bench's pick wrote to the site's
+ * theme/docs/design/studio.json, read back only to show which run was picked.
  */
 import fs from 'node:fs';
 import path from 'node:path';
