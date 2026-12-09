@@ -16,7 +16,7 @@ import { createApp } from '../src/server/index.js';
 import { preflight } from '../src/server/preflight.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { resolveAgent } from '../src/server/runners/cli-adapter.js';
-import { defaultWorkspace, Sites, THEME_SOURCE } from '../src/server/sites.js';
+import { defaultWorkspace, listSites, refreshGuide, Sites, THEME_SOURCE } from '../src/server/sites.js';
 import { Workbench } from '../src/server/workbench.js';
 
 const HOST = '127.0.0.1';
@@ -91,6 +91,10 @@ const sites = new Sites( {
 	onLine: ( slug, line ) => bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ),
 } );
 const bench = new Workbench( { sites, agent, bus, env: process.env } );
+// Sites made by an older Bench get this Bench's instructions for Claude.
+for ( const meta of listSites( workspace ) ) {
+	refreshGuide( workspace, meta );
+}
 bench.watch();
 const app = createApp( { bench, bus, agent, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
 

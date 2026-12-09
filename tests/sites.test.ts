@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProcResult } from '../src/server/bridge/proc.js';
-import { listSites, namespaceOf, pickTag, readSite, Sites, slugify } from '../src/server/sites.js';
+import { GUIDE_MARK, listSites, namespaceOf, pickTag, readSite, refreshGuide, Sites, slugify } from '../src/server/sites.js';
 import { Workbench } from '../src/server/workbench.js';
 import { EventBus } from '../src/server/stream.js';
 
@@ -75,7 +75,10 @@ describe( 'sites', () => {
 		await settle( sites, meta.slug );
 		const root = path.join( ws, 'quayside-joinery' );
 		expect( fs.existsSync( path.join( root, 'designs' ) ) ).toBe( true );
-		expect( fs.readFileSync( path.join( root, 'CLAUDE.md' ), 'utf8' ) ).toContain( 'STEPS.md' );
+		const guide = fs.readFileSync( path.join( root, 'CLAUDE.md' ), 'utf8' );
+		expect( guide.startsWith( GUIDE_MARK ) ).toBe( true );
+		expect( guide ).toContain( `--studio=${ path.join( root, 'designs' ) }/design-studio-<seed>` );
+		expect( guide ).toContain( 'Take the brief, in the chat' );
 		expect( fs.existsSync( path.join( root, 'theme', '.git' ) ) ).toBe( false );
 		expect( calls[ 0 ] ).toBe( 'git ls-remote --tags --refs https://example.test/theme.git' );
 		expect( calls[ 1 ] ).toBe( `git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.11.3 https://example.test/theme.git ${ path.join( root, 'theme' ) }` );
@@ -104,6 +107,19 @@ describe( 'sites', () => {
 		saved = readSite( ws, 'harbour-bakery' )!;
 		expect( saved.setup.state ).toBe( 'ready' );
 		expect( calls.some( ( c ) => c.includes( 'clone' ) || c.includes( 'ls-remote' ) ) ).toBe( false );
+	} );
+
+	it( 'rewrites its own CLAUDE.md, never one the owner wrote', async () => {
+		const sites = make();
+		const meta = await sites.create( 'Acme' );
+		await settle( sites, 'acme' );
+		const file = path.join( ws, 'acme', 'CLAUDE.md' );
+		fs.writeFileSync( file, '# Acme\n\nThis folder was made by Blockstudio Bench, an old version.\n' );
+		refreshGuide( ws, meta );
+		expect( fs.readFileSync( file, 'utf8' ).startsWith( GUIDE_MARK ) ).toBe( true );
+		fs.writeFileSync( file, '# My own notes\n' );
+		refreshGuide( ws, meta );
+		expect( fs.readFileSync( file, 'utf8' ) ).toBe( '# My own notes\n' );
 	} );
 
 	it( 'refuses a name it cannot use or a folder that exists', async () => {

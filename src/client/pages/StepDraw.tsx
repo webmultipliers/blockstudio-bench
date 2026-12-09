@@ -12,26 +12,20 @@ export function StepDraw( { detail }: { detail: StudioDetail } ) {
 	const drawn = files.filter( ( f ) => f.thumb ).length;
 	return (
 		<div>
-			<StepHeader n={ 2 } title="Have Claude draw the first screens">
-				<p>Bench has set up the run: four random starting points and a baseline (the obvious page, for comparison). Claude in VS Code draws them.</p>
+			<StepHeader n={ 2 } title="Claude is drawing the first screens">
+				<p>Claude set up four random starting points and a baseline (the obvious page, for comparison), and is drawing them in the chat panel in VS Code. Each design appears here as soon as it's drawn, then gets screenshotted on desktop and phone and checked. Usually 5 to 10 minutes.</p>
 			</StepHeader>
-			<ol className="space-y-5">
-				<li>
-					<p className="text-sm font-semibold">1. Open the Claude panel in VS Code</p>
-					<p className="mt-1 text-sm text-stone-600">The Claude icon in the sidebar, or Command Palette → “Claude Code: Open”. Any folder can be open; the prompt names the site's folders in full.</p>
-				</li>
-				<li>
-					<p className="text-sm font-semibold">2. Paste this and send it</p>
+			<div className="rounded-xl bg-white p-4 ring-1 ring-black/5">
+				<p className="text-sm font-semibold">While you wait</p>
+				<p className="mt-1 text-sm text-stone-600">Leave the chat open. When Claude asks to run a command (drawing tools, screenshots), allow it. Claude tells you in the chat when the designs are ready.</p>
+				<details className="mt-3 text-sm">
+					<summary className="cursor-pointer font-medium text-accent">Claude stopped, or you closed the chat?</summary>
+					<p className="mt-2 text-stone-600">Paste this into the chat to carry on from where it stopped:</p>
 					<div className="mt-2">
-						<CopyBlock text={ drawPrompt( detail ) } label="Prompt for Claude" rows={ 12 } />
+						<CopyBlock text={ drawPrompt( detail ) } label="Paste into the chat" rows={ 8 } />
 					</div>
-					<p className="mt-2 text-sm text-stone-600">Let it run commands when it asks: it draws each design, takes screenshots with the theme's tools and checks them. Usually 5 to 10 minutes.</p>
-				</li>
-				<li>
-					<p className="text-sm font-semibold">3. Watch the designs appear here</p>
-					<p className="mt-1 text-sm text-stone-600">Bench updates by itself as Claude writes. When every design is checked, it moves on to choosing.</p>
-				</li>
-			</ol>
+				</details>
+			</div>
 			<p className="mt-6 text-xs font-semibold tracking-wide text-stone-500 uppercase">
 				{ drawn } of { record.candidates.length } drawn
 			</p>

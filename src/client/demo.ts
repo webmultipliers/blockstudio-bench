@@ -114,6 +114,14 @@ async function setUp() {
 		emit( 'site', { slug: SLUG } );
 	}
 	emit( 'log', `[${ SLUG }] ▸ Ready` );
+	// Stands in for the chat: after a while, "Claude" has the brief and rolls the run.
+	await wait( 12000 );
+	state.title = state.site ?? state.title;
+	emit( 'log', `Demo: playing back what Claude does after you answer its questions in the chat.` );
+	emit( 'log', `[${ SLUG }] composer design -- --roll --brief=designs/brief-${ SEED }.md --seed=${ SEED } --studio=${ dirOf() }` );
+	state.rolled = true;
+	emit( 'sessions', { seed: SEED } );
+	void runStudio();
 }
 
 const report: ProjectReport = {
@@ -126,8 +134,7 @@ const report: ProjectReport = {
 };
 
 async function runStudio() {
-	await wait( 6000 );
-	log( 'Demo: playing back what Claude in VS Code writes after you paste the prompt.' );
+	await wait( 2500 );
 	for ( const id of [ 't2', 'control', 't1', 't4', 't3' ] ) {
 		await wait( 1300 );
 		state.drawn.add( id );
