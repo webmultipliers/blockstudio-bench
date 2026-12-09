@@ -33,13 +33,22 @@ import type { EventBus } from './stream.js';
 export class BusyError extends Error {}
 export class InputError extends Error {}
 
+/**
+ * One object from an open collection, as the theme's `--refs` reads it
+ * (0.12.0). Never a URL: the theme refuses a reference that names a web page.
+ */
 export interface Reference {
 	id: string;
-	url: string;
-	offers: string;
-	take: string;
-	leave: string;
+	source: 'met' | 'artic' | 'cleveland';
+	object: string;
+	attribute: 'colour' | 'type' | 'density' | 'composition' | 'motif' | 'texture';
+	reason: string;
+	query: string;
+	rank: number;
 }
+
+const SOURCES = [ 'met', 'artic', 'cleveland' ];
+const ATTRIBUTES = [ 'colour', 'type', 'density', 'composition', 'motif', 'texture' ];
 
 export interface RollInput {
 	brief: string;
@@ -202,8 +211,8 @@ export class Orchestrator {
 			throw new InputError( 'Seed must be a whole number from 1 to 999999999.' );
 		}
 		const refs = input.references ?? [];
-		if ( refs.length > 10 || refs.some( ( r ) => ! /^r?[A-Za-z0-9_-]{1,40}$/.test( r.id ) || ! /^https?:\/\/\S{3,500}$/.test( r.url ) || [ r.offers, r.take, r.leave ].some( ( s ) => typeof s !== 'string' || s.length > 500 ) ) ) {
-			throw new InputError( 'References: at most ten, each with an id, an http(s) url, and offers/take/leave under 500 characters.' );
+		if ( refs.length > 10 || refs.some( ( r ) => ! /^r\d{1,2}$/.test( r.id ) || ! SOURCES.includes( r.source ) || ! /^[A-Za-z0-9._-]{1,40}$/.test( r.object ) || ! ATTRIBUTES.includes( r.attribute ) || ! Number.isInteger( r.rank ) || r.rank < 1 || [ r.reason, r.query ].some( ( s ) => typeof s !== 'string' || ! s.trim() || s.length > 500 ) || 'url' in r ) ) {
+			throw new InputError( `References: at most ten objects from open collections, each with an id (r1..r10), a source (${ SOURCES.join( ', ' ) }), an object id, one attribute (${ ATTRIBUTES.join( ', ' ) }), a reason and the search and rank it was found at. Never a web page.` );
 		}
 		const refine = input.refine ?? 1;
 		if ( ! [ 0, 1, 2 ].includes( refine ) ) {
@@ -249,7 +258,7 @@ export class Orchestrator {
 		if ( input.run !== false ) {
 			this.job( seed, dir, 'Run', async () => {
 				if ( refs.length ) {
-					await this.theme( seed, 'Screenshotting your reference sites', this.deps.theme.describe( 'refs', dir ), () => this.deps.theme.refs( dir ) );
+					await this.theme( seed, 'Fetching your references from open collections (rights checked)', this.deps.theme.describe( 'refs', dir ), () => this.deps.theme.refs( dir ) );
 				}
 				const record = this.read( dir );
 				await this.draw( seed, dir, record.candidates.map( ( c ) => c.id ) );

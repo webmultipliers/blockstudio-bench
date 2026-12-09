@@ -186,6 +186,10 @@ describe( 'orchestrator', () => {
 	it( 'refuses an existing folder, a second job and a short brief', async () => {
 		const orch = make();
 		await expect( orch.roll( { brief: 'short', seed: 1 } ) ).rejects.toThrow( /20 to 20,000/ );
+		const brief = 'Harbour Bakery. Bread at six. Order for pickup.';
+		const object = { id: 'r1', source: 'cleveland', object: '1978.6', attribute: 'texture', reason: 'the grain of a bread board', query: 'oak board', rank: 43 } as const;
+		await expect( orch.roll( { brief, seed: 2, references: [ { ...object, url: 'https://example.com' } as never ] } ) ).rejects.toThrow( /Never a web page/ );
+		await expect( orch.roll( { brief, seed: 2, references: [ { ...object, source: 'pinterest' } as never ] } ) ).rejects.toThrow( /open collections/ );
 		fs.mkdirSync( path.join( parent, 'design-studio-46' ) );
 		await expect( orch.roll( { brief: 'Harbour Bakery. Bread at six. Order for pickup.', seed: 46 } ) ).rejects.toThrow( /already exists/ );
 		const { seed, dir } = await orch.roll( { brief: 'Harbour Bakery. Bread at six. Order for pickup.', seed: 47 } );

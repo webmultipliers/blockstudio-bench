@@ -19,7 +19,7 @@ import type { Orchestrator } from '../orchestrator.js';
 
 const SEED = /^\d{1,9}$/;
 const ID = /^(t\d{1,2}|control)$/;
-const IMAGE = /^(t\d{1,2}|control|critic)\/(desktop|phone)(-dark)?\.png$|^critic\/(t\d{1,2}|control)-(desktop|phone)\.png$|^contact-sheet\.png$|^refs\/r?[A-Za-z0-9_-]{1,40}\.png$/;
+const IMAGE = /^(t\d{1,2}|control|critic)\/(desktop|phone)(-dark)?\.png$|^critic\/(t\d{1,2}|control)-(desktop|phone)\.png$|^contact-sheet\.png$|^refs\/r?[A-Za-z0-9_-]{1,40}\.(png|jpg)$/;
 
 /**
  * The page of a candidate is an agent's HTML. It is served with scripts off
@@ -258,7 +258,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		if ( ! file ) {
 			throw new NotFound( `${ rel } has not been rendered` );
 		}
-		return c.body( fs.readFileSync( file ), 200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-cache' } );
+		return c.body( fs.readFileSync( file ), 200, { 'Content-Type': rel.endsWith( '.jpg' ) ? 'image/jpeg' : 'image/png', 'Cache-Control': 'no-cache' } );
 	} );
 
 	app.get( '/:seed/preview/:id', ( c ) => {

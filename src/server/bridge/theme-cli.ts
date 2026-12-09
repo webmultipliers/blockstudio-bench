@@ -18,17 +18,17 @@ export interface ThemeCli {
 export function themeCli( target: string, env: NodeJS.ProcessEnv, onLine: ( line: string ) => void ): ThemeCli {
 	const composer = ( args: string[], extraEnv: NodeJS.ProcessEnv = {}, timeoutMs = 120_000 ) =>
 		runProcess( 'composer', [ '--no-interaction', '--no-ansi', 'design', '--', ...args ], { cwd: target, env: { ...env, DESIGN_OFFLINE: '1', ...extraEnv }, timeoutMs, onLine } );
-	const studio = ( command: 'refs' | 'render', dir: string, timeoutMs: number ) => runProcess( 'npm', [ 'run', '--silent', 'studio', '--', command, dir ], { cwd: target, env, timeoutMs, onLine } );
+	const studio = ( command: 'render', dir: string, timeoutMs: number ) => runProcess( 'npm', [ 'run', '--silent', 'studio', '--', command, dir ], { cwd: target, env, timeoutMs, onLine } );
 	return {
 		roll: ( { brief, seed, studio: dir, designAgent } ) => composer( [ '--roll', `--brief=${ brief }`, `--seed=${ seed }`, `--studio=${ dir }` ], { DESIGN_AGENT: designAgent } ),
-		refs: ( dir ) => studio( 'refs', dir, 300_000 ),
+		refs: ( dir ) => composer( [ '--refs', `--studio=${ dir }` ], {}, 300_000 ),
 		render: ( dir ) => studio( 'render', dir, 600_000 ),
 		more: ( dir ) => composer( [ '--more', `--studio=${ dir }` ] ),
 		pick: ( dir, id ) => composer( [ `--pick=${ id }`, `--studio=${ dir }` ] ),
 		describe: ( name, dir, extra = '' ) =>
 			( {
 				roll: `composer design -- --roll --brief=FILE ${ extra } --studio=${ dir }`,
-				refs: `npm run studio -- refs ${ dir }`,
+				refs: `composer design -- --refs --studio=${ dir }`,
 				render: `npm run studio -- render ${ dir }`,
 				more: `composer design -- --more --studio=${ dir }`,
 				pick: `composer design -- --pick=${ extra } --studio=${ dir }`,

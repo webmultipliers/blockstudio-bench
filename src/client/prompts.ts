@@ -26,7 +26,7 @@ export function drawPrompt( detail: StudioDetail ): string {
 
 export function redrawPrompt( detail: StudioDetail, ids: string[] ): string {
 	const w = where( detail );
-	return `In the design run ${ w.run }, redraw ${ ids.map( nameOf ).join( ', ' ) }: each from its own PROMPT.md, as ${ w.site }/CLAUDE.md says. They failed the checks; render.json in each folder says why. Then run \`npm run studio -- render ${ w.run }\` from ${ w.theme }. Leave the other designs alone.`;
+	return `In the design run ${ w.run }, redraw ${ ids.map( nameOf ).join( ', ' ) }: each from its own PROMPT.md, as ${ w.site }/CLAUDE.md says. They failed the checks; measured.json and REFINE.md in each folder say why. Then run \`npm run studio -- render ${ w.run }\` from ${ w.theme }. Leave the other designs alone.`;
 }
 
 export function changePrompt( detail: StudioDetail, id: string, change: string ): string {
