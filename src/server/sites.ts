@@ -1,7 +1,7 @@
 /**
- * Sites: Bench makes one folder per site in the workspace (the folder
- * VS Code has open, where blockstudio-bench was cloned) and pulls the
- * theme into it. A site folder is:
+ * Sites: Bench makes one folder per site in the workspace (`sites/`
+ * beside the blockstudio-bench checkout, in the folder VS Code has open)
+ * and pulls the theme into it. A site folder is:
  *
  *   <workspace>/<slug>/
  *     bench.json   what Bench knows: the name, the theme version, setup state
@@ -33,7 +33,7 @@ export interface SiteMeta {
 }
 
 /** The folder the bench checkout sits in: where VS Code was opened. */
-export function defaultWorkspace(): string {
+export function benchParent(): string {
 	const here = path.dirname( fileURLToPath( import.meta.url ) );
 	let dir = here;
 	while ( dir !== path.dirname( dir ) ) {
@@ -43,6 +43,35 @@ export function defaultWorkspace(): string {
 		dir = path.dirname( dir );
 	}
 	return process.cwd();
+}
+
+/** Where sites go unless --workspace says otherwise: `sites/` in that folder. */
+export function defaultWorkspace(): string {
+	return path.join( benchParent(), 'sites' );
+}
+
+/**
+ * Bench before 0.8 made each site straight in the folder VS Code has open.
+ * Move those into the sites folder, keeping everything in them; a folder
+ * with the same name already there is left where it is. Returns the slugs
+ * moved and the ones left.
+ */
+export function moveLooseSites( from: string, to: string ): { moved: string[]; left: string[] } {
+	const out = { moved: [] as string[], left: [] as string[] };
+	if ( path.resolve( from ) === path.resolve( to ) ) {
+		return out;
+	}
+	for ( const meta of listSites( from ) ) {
+		const target = path.join( to, meta.slug );
+		if ( fs.existsSync( target ) ) {
+			out.left.push( meta.slug );
+			continue;
+		}
+		fs.mkdirSync( to, { recursive: true } );
+		fs.renameSync( path.join( from, meta.slug ), target );
+		out.moved.push( meta.slug );
+	}
+	return out;
 }
 
 export function slugify( name: string ): string {

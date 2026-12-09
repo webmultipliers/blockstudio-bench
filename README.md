@@ -39,7 +39,7 @@ Next time, only steps 3 and 4 (`cd blockstudio-bench && npm start`). To update B
 
 ## Make a site
 
-1. **Create site.** Type the business name. Bench makes `<your sites folder>/<name>/`, downloads the newest blockstudio-theme release it supports into `theme/`, renames it for the site, installs its PHP and screenshot tools and saves a first git commit. It takes a few minutes the first time; the page shows each step, and a failed step can be retried from where it stopped.
+1. **Create site.** Type the business name. Bench makes `sites/<name>/` beside the `blockstudio-bench` folder, downloads the newest blockstudio-theme release it supports into `theme/`, renames it for the site, installs its PHP tools and saves a first git commit. It takes a few minutes the first time; the page shows each step, and a failed step can be retried from where it stopped.
 2. **Tell Claude about it.** Bench shows a first message to paste into the Claude chat panel in VS Code. Claude reads the site's `CLAUDE.md`, asks you about the business (what it is, the headline, the main action, the facts, the voice), shows you the brief, and rolls a run with Bench's studio command: four random starting points and a baseline in `designs/design-studio-<seed>/`. Bench opens the run as soon as the folder appears.
 3. **Claude draws.** Still in the chat, Claude first asks whether you have photos of the business (the place, the work, the signs) and picks a few objects from open museum collections to look at; no website is ever copied. Then it draws each design, takes screenshots and checks them with Bench's studio command, and runs the critic. Allow the commands it asks to run. Each design shows up in Bench as it lands.
 4. **Choose.** Click a design to see it on desktop or phone. To change one, tell Claude in the chat ("Change design 2: bigger headline"); the picture updates when Claude is done. Choose one or two and press **Build with Claude →**.
@@ -59,7 +59,7 @@ Your sites are listed on Bench's start page. Closing Bench loses nothing: everyt
 
 | Flag (after `npm start --`) | Default | |
 | --- | --- | --- |
-| `--workspace` | the folder `blockstudio-bench` is in | where site folders are made |
+| `--workspace` | `sites/` in the folder `blockstudio-bench` is in | where site folders are made |
 | `--port` | `4173` | Bench stops if the port is taken rather than pick another |
 | `--theme-source` | the theme's GitHub repository | a git URL or local clone to pull the theme from (also `BENCH_THEME_SOURCE`) |
 

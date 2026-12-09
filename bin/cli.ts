@@ -15,7 +15,7 @@ import { serve } from '@hono/node-server';
 import { createApp } from '../src/server/index.js';
 import { preflight } from '../src/server/preflight.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
-import { defaultWorkspace, listSites, refreshGuide, Sites, THEME_SOURCE } from '../src/server/sites.js';
+import { defaultWorkspace, listSites, moveLooseSites, refreshGuide, Sites, THEME_SOURCE } from '../src/server/sites.js';
 import { Workbench } from '../src/server/workbench.js';
 
 const HOST = '127.0.0.1';
@@ -32,8 +32,9 @@ const { values } = parseArgs( {
 if ( values.help ) {
 	console.log( `Usage: npm start [-- --workspace DIR] [--port 4173]
 
-  --workspace     Where Bench makes a folder for each site (default: the folder
-                  blockstudio-bench was cloned into, the one VS Code has open).
+  --workspace     Where Bench makes a folder for each site (default: sites/ in
+                  the folder blockstudio-bench was cloned into, the one VS Code
+                  has open).
   --port          Port on 127.0.0.1 (default 4173). Bench stops if it is taken.
   --theme-source  Where to get blockstudio-theme (default: its GitHub repository).` );
 	process.exit( 0 );
@@ -46,6 +47,17 @@ if ( ! Number.isInteger( port ) || port < 1024 || port > 65535 ) {
 }
 
 const workspace = path.resolve( values.workspace ?? defaultWorkspace() );
+if ( ! values.workspace ) {
+	fs.mkdirSync( workspace, { recursive: true } );
+	// Sites an older Bench made beside the checkout move into sites/.
+	const { moved, left } = moveLooseSites( path.dirname( workspace ), workspace );
+	for ( const slug of moved ) {
+		console.log( `Moved ${ slug }/ into ${ workspace }. If VS Code had it open, open it again from there.` );
+	}
+	for ( const slug of left ) {
+		console.log( `Left ${ path.join( path.dirname( workspace ), slug ) } where it is: ${ path.join( workspace, slug ) } already exists.` );
+	}
+}
 if ( ! fs.existsSync( workspace ) || ! fs.statSync( workspace ).isDirectory() ) {
 	console.error( `--workspace ${ workspace } is not a folder.` );
 	process.exit( 1 );

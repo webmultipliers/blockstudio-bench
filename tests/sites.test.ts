@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProcResult } from '../src/server/bridge/proc.js';
 import { spawnSync } from 'node:child_process';
-import { GUIDE_MARK, listSites, namespaceOf, pickTag, readSite, refreshGuide, SETUP_STEPS, Sites, slugify } from '../src/server/sites.js';
+import { GUIDE_MARK, listSites, moveLooseSites, namespaceOf, pickTag, readSite, refreshGuide, SETUP_STEPS, Sites, slugify } from '../src/server/sites.js';
 import { SETUP_LIST } from '../src/shared/types.js';
 import { Workbench } from '../src/server/workbench.js';
 import { EventBus } from '../src/server/stream.js';
@@ -125,6 +125,22 @@ describe( 'sites', () => {
 		const log = spawnSync( 'git', [ 'log', '--format=%s' ], { cwd: theme, env, encoding: 'utf8' } );
 		expect( log.stdout.trim() ).toBe( 'New site from blockstudio-theme v1.0.0' );
 		fs.rmSync( home, { recursive: true, force: true } );
+	} );
+
+	it( 'moves sites an older Bench made beside the checkout into sites/', async () => {
+		const sites = make();
+		await sites.create( 'Ash & Tallow' );
+		await settle( sites, 'ash-tallow' );
+		fs.mkdirSync( path.join( ws, 'blockstudio-bench' ) );
+		fs.mkdirSync( path.join( ws, 'sites', 'taken' ), { recursive: true } );
+		fs.cpSync( path.join( ws, 'ash-tallow' ), path.join( ws, 'taken' ), { recursive: true } );
+		fs.writeFileSync( path.join( ws, 'taken', 'bench.json' ), JSON.stringify( { ...readSite( ws, 'ash-tallow' ), slug: 'taken' } ) );
+		const result = moveLooseSites( ws, path.join( ws, 'sites' ) );
+		expect( result ).toEqual( { moved: [ 'ash-tallow' ], left: [ 'taken' ] } );
+		expect( readSite( path.join( ws, 'sites' ), 'ash-tallow' )?.setup.state ).toBe( 'ready' );
+		expect( fs.existsSync( path.join( ws, 'ash-tallow' ) ) ).toBe( false );
+		expect( fs.existsSync( path.join( ws, 'blockstudio-bench' ) ) ).toBe( true );
+		expect( moveLooseSites( ws, path.join( ws, 'sites' ) ).moved ).toEqual( [] );
 	} );
 
 	it( 'stops at a failed step and picks up there on retry', async () => {
