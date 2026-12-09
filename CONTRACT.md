@@ -28,7 +28,7 @@ site's `CLAUDE.md` says. The page itself runs only `more` and `pick`.
 | `refs --studio=DIR` | Reads the owner's files (`owner/`, `owner/owner.json`) and the open-collection objects in `refs.json` (`met`, `artic`, `cleveland`, by object id, never a URL), refuses any whose rights are not CC0, public domain or CC BY, and hands every designer the owner's files and a different two objects, the critic all of them | `DIR/refs/<id>.jpg`, `DIR/lineage.json`, `DIR/<id>/refs/` and `DIR/<id>/refs.json`, `studio.json` `references` and each candidate's `dealt` |
 | `render --studio=DIR` | Renders and measures every candidate at both profiles, merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
 | `more --studio=DIR` | A second round of four (`t5`..`t8`, `round: 2`), once | `studio.json`, new folders |
-| `pick --studio=DIR --id=tN [--theme=DIR]` | Records the owner's pick (never the control); the theme defaults to `<site>/theme` beside `<site>/designs/<run>` | `DIR/studio.json` `picked`; **the hand-off**: `<theme>/docs/design/studio.json` and `<theme>/docs/design/lineage.json` (merged by entry id) |
+| `pick --studio=DIR --id=tN [--theme=DIR]` | Records the owner's pick (never the control); the theme defaults to `<site>/theme` beside `<site>/designs/<run>` | `DIR/studio.json` `picked`; **the hand-off**: `<theme>/docs/design/studio.json` (the pick only, below) and `<theme>/docs/design/lineage.json` (merged by entry id) |
 
 The seed generator is Bench's own (`src/server/studio/roll.ts`): the same
 seed always draws the same roll in Bench, but not the roll the theme's PHP
@@ -64,10 +64,14 @@ while making a site:
 | --- | --- |
 | `style.css` (`Version:` only) | The version range above. |
 | `AGENTS.md` and `style.css` existing | Recognising a theme folder: `roll` refuses a run inside one, `pick` finds `<site>/theme`. |
-| `docs/design/studio.json` | Read back to show which run a site picked. Bench wrote it. |
+
+Bench never reads back what it handed over: which design was picked is
+also in the run's own `studio.json`.
 
 **Files Bench writes**: at `pick`, and only then, `docs/design/studio.json`
-and `docs/design/lineage.json` (shapes below). Nothing else in a theme,
+and `docs/design/lineage.json` (shapes below). The run itself (candidates,
+measurements, the critic) never enters the theme; it stays in
+`<site>/designs/`. Nothing else in a theme,
 ever. When the owner chooses two designs, Bench picks each in turn, the
 first chosen last, so the theme holds the first chosen.
 
@@ -81,6 +85,23 @@ and `picked` (a candidate id), which `--answers` records in `design.json`
 as `roll`; and `lineage.json` `entries`, which `--credits` and
 `composer check` read. The theme reads nothing else of a run, and nothing
 of Bench.
+
+## The hand-off: `docs/design/studio.json`
+
+Written by `pick` (since Bench 0.7; before that `pick` copied the whole
+run record, which the theme ignores apart from these two fields).
+
+```ts
+interface Handoff {
+  seed: number;        // the run's seed
+  picked: string;      // the candidate id the owner chose, t1..t8
+  made_by: string;     // who made the run, e.g. "blockstudio-bench 0.7.0"
+  picked_at: string;   // ISO 8601, UTC, seconds
+}
+```
+
+The theme reads `seed` and `picked` (as `design.json` `roll`) and nothing
+else; `made_by` and `picked_at` are for a person reading the file.
 
 ## `lineage.json`
 
@@ -190,6 +211,13 @@ The theme emits no `schema_version`. Bench therefore:
    one that does not match, naming the first field that is wrong;
 3. refuses any `studio.json` or `verdict.json` that carries a
    `schema_version` it does not know, rather than guess.
+
+CI's `theme` job (`tests/integration.test.ts`) holds Bench to the real
+theme on every push: it makes a site from the newest release in the range
+exactly as Create site does (download, `new-project.php`, Composer, git),
+rolls and picks a run, and runs the theme's `--credits` and
+`scripts/check.php` on what `pick` handed over. A theme release that stops
+reading the hand-off, or a Bench change that writes it wrong, fails there.
 
 ## Where the spec and the studio differ
 

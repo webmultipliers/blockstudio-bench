@@ -3,8 +3,8 @@
  * `studio roll` wrote, holding studio.json (runs rolled by an older theme's
  * own studio read the same). Folders are found by name (`design-studio-<seed>`,
  * or `studio-<seed>` as the Bench spec named it) in each site's designs/
- * folder, plus the hand-off copy Bench's pick wrote to the site's
- * theme/docs/design/studio.json, read back only to show which run was picked.
+ * folder. Which design was picked is in the run's own studio.json; Bench
+ * never reads it back from the theme.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,8 +18,6 @@ export interface ScanSite {
 	slug: string;
 	/** Scanned by name for studio folders. */
 	designs: string;
-	/** Its docs/design/studio.json is the kept run. */
-	theme: string;
 }
 
 export interface ScanOptions {
@@ -61,7 +59,7 @@ function briefTitle( dir: string ): string {
 	}
 }
 
-function summarise( dir: string, file: string, source: SessionSummary[ 'source' ], site: string | null ): FoundSession | null {
+function summarise( dir: string, file: string, site: string | null ): FoundSession | null {
 	let stat: fs.Stats;
 	try {
 		stat = fs.statSync( file );
@@ -70,15 +68,14 @@ function summarise( dir: string, file: string, source: SessionSummary[ 'source' 
 	}
 	const base: Omit<SessionSummary, 'seed'> = {
 		dir,
-		source,
 		modified: stat.mtime.toISOString(),
 		isolation: null,
 		candidates: 0,
 		measured: false,
 		judged: false,
 		picked: null,
-		lock: source === 'studio' ? readLock( dir ) : null,
-		title: source === 'studio' ? briefTitle( dir ) : 'Kept in the theme',
+		lock: readLock( dir ),
+		title: briefTitle( dir ),
 		site,
 	};
 	try {
@@ -131,19 +128,9 @@ export function scanSessions( options: ScanOptions ): FoundSession[] {
 
 	const found: FoundSession[] = [];
 	for ( const [ dir, site ] of dirs ) {
-		const one = summarise( dir, path.join( dir, 'studio.json' ), 'studio', site );
+		const one = summarise( dir, path.join( dir, 'studio.json' ), site );
 		if ( one ) {
 			found.push( one );
-		}
-	}
-	for ( const site of options.sites ) {
-		const kept = path.join( site.theme, 'docs', 'design', 'studio.json' );
-		if ( ! fs.existsSync( kept ) ) {
-			continue;
-		}
-		const keptRun = summarise( path.dirname( kept ), kept, 'kept', site.slug );
-		if ( keptRun && ! found.some( ( f ) => f.summary.seed === keptRun.summary.seed ) ) {
-			found.push( keptRun );
 		}
 	}
 	return found.sort( ( a, b ) => b.summary.modified.localeCompare( a.summary.modified ) );

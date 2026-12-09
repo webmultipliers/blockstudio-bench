@@ -82,6 +82,7 @@ What the designers can still see: your Claude Code user settings and memory (for
 
 ```sh
 npm test            # vitest: contract, guard, redaction, the API, the page's two studio steps with a stand-in, the studio (render runs when Chromium is installed)
+BENCH_INTEGRATION=1 npx vitest run tests/integration.test.ts  # a real site from the newest theme release, rolled and picked (needs PHP and Composer; CI runs it)
 npm run typecheck
 npm run build
 npm run dev:client  # Vite on 5173, proxying /api to a Bench on 4173

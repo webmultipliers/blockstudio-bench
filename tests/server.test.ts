@@ -68,7 +68,7 @@ describe( 'the door', () => {
 describe( 'reading a studio', () => {
 	it( 'lists the fixture run under its site', async () => {
 		const site = await ( await call( '/api/sites/acme' ) ).json();
-		expect( site.sessions ).toEqual( [ expect.objectContaining( { seed: 81734, isolation: 'prompt-only', candidates: 5, measured: true, judged: true, picked: null, source: 'studio' } ) ] );
+		expect( site.sessions ).toEqual( [ expect.objectContaining( { seed: 81734, isolation: 'prompt-only', candidates: 5, measured: true, judged: true, picked: null } ) ] );
 	} );
 	it( 'returns the record, files and verdict', async () => {
 		const detail = await ( await call( '/api/studio/81734' ) ).json();

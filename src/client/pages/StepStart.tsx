@@ -7,7 +7,7 @@ import { startPrompt } from '../prompts';
  * how, then waits for the run Claude starts and opens it.
  */
 export function StepStart( { site }: { site: SiteDetail } ) {
-	const started = site.sessions.some( ( s ) => s.source === 'studio' );
+	const started = site.sessions.length > 0;
 	return (
 		<div>
 			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step 1 of 4</p>

@@ -54,7 +54,7 @@ function commandsFor( found: FoundSession ): StudioDetail[ 'commands' ] {
 		{ label: 'Rolled with', command: `${ studioCommand() } roll --brief=FILE --seed=${ record.seed } --studio=${ q( dir ) }` },
 		{ label: 'Measured with', command: `${ studioCommand() } render --studio=${ q( dir ) }` },
 	];
-	if ( found.summary.source === 'studio' && ! record.picked ) {
+	if ( ! record.picked ) {
 		const survivors = record.critic?.picked ?? [];
 		for ( const id of survivors ) {
 			out.push( { label: `Owner picks ${ id }`, command: `${ studioCommand() } pick --studio=${ q( dir ) } --id=${ id }` } );
@@ -76,10 +76,7 @@ function filesFor( dir: string, ids: string[] ): CandidateFiles[] {
 }
 
 /** The first line of the brief, for the run's name. */
-function siteTitle( dir: string, source: string ): string {
-	if ( source !== 'studio' ) {
-		return '';
-	}
+function siteTitle( dir: string ): string {
 	try {
 		const first = fs.readFileSync( path.join( dir, 'site.md' ), 'utf8' ).split( '\n' ).find( ( line ) => line.trim() ) ?? '';
 		return first.replace( /^#+\s*/, '' ).trim().slice( 0, 80 );
@@ -117,12 +114,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		}
 		return data as Record<string, unknown>;
 	};
-	const studioOf = ( found: FoundSession ) => {
-		if ( found.summary.source !== 'studio' ) {
-			throw new InputError( 'That is the record kept in the theme, not a studio folder.' );
-		}
-		return found.summary.dir;
-	};
+	const studioOf = ( found: FoundSession ) => found.summary.dir;
 	const siteOf = ( found: FoundSession ): Orchestrator => {
 		if ( ! found.summary.site ) {
 			throw new InputError( 'That run is not in a site Bench made.' );
@@ -151,26 +143,24 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		const dir = found.summary.dir;
 		const site = found.summary.site ? readSite( ctx.bench.workspace, found.summary.site ) : null;
 		let verdict: unknown = null;
-		if ( found.summary.source === 'studio' ) {
-			const file = guardedFile( dir, 'critic/verdict.json' );
-			if ( file ) {
-				try {
-					verdict = JSON.parse( fs.readFileSync( file, 'utf8' ) );
-				} catch {
-					verdict = { unreadable: 'critic/verdict.json is not valid JSON' };
-				}
-				checkSchemaVersion( verdict, 'critic/verdict.json' );
+		const file = guardedFile( dir, 'critic/verdict.json' );
+		if ( file ) {
+			try {
+				verdict = JSON.parse( fs.readFileSync( file, 'utf8' ) );
+			} catch {
+				verdict = { unreadable: 'critic/verdict.json is not valid JSON' };
 			}
+			checkSchemaVersion( verdict, 'critic/verdict.json' );
 		}
 		const detail: StudioDetail = {
 			summary: found.summary,
 			record: found.record!,
-			files: found.summary.source === 'studio' ? filesFor( dir, found.record!.candidates.map( ( one ) => one.id ) ) : [],
+			files: filesFor( dir, found.record!.candidates.map( ( one ) => one.id ) ),
 			verdict,
 			commands: commandsFor( found ),
 			target: site ? sitePaths( ctx.bench.workspace, site.slug ).theme : '',
 			site: site ? { slug: site.slug, name: site.name, dir: sitePaths( ctx.bench.workspace, site.slug ).root } : null,
-			title: siteTitle( dir, found.summary.source ) || site?.name || '',
+			title: siteTitle( dir ) || site?.name || '',
 		};
 		return c.json( detail );
 	} );
@@ -207,9 +197,6 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 
 	app.get( '/:seed/export', ( c ) => {
 		const found = session( ctx, c );
-		if ( found.summary.source !== 'studio' ) {
-			throw new NotFound( 'The kept record has no folder to pack; export the studio folder it came from.' );
-		}
 		const name = `studio-pack-${ found.record!.seed }`;
 		const zip = studioPack( found.summary.dir, name );
 		return c.body( new Uint8Array( zip ), 200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${ name }.zip"` } );

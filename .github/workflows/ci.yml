@@ -17,3 +17,23 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  # Bench against the real theme: a site made from the newest release in
+  # the contract's range, a run rolled and picked, the theme's tools run on
+  # what Bench handed over (tests/integration.test.ts).
+  theme:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+      - run: npm ci
+      - run: npx vitest run tests/integration.test.ts
+        env:
+          BENCH_INTEGRATION: '1'
+          COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
