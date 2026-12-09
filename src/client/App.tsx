@@ -197,11 +197,10 @@ export function App() {
 	const [ site, setSite ] = useState<SiteDetail | null>( null );
 	const [ detail, setDetail ] = useState<StudioDetail | null>( null );
 	const [ error, setError ] = useState<string | null>( null );
-	const [ chosen, setChosenState ] = useState<string[]>( [] );
+	const [ chosen, setChosenState ] = useState<string | null>( null );
 	const [ focus, setFocus ] = useState<string | null>( null );
 	const [ view, setView ] = useState<Step | null>( null );
 	const [ preview, setPreview ] = useState<PreviewState | null>( null );
-	const [ shown, setShown ] = useState<string | null>( null );
 	const { site: slug, seed } = route;
 	const known = useRef<{ slug: string; seeds: Set<number> } | null>( null );
 
@@ -237,9 +236,8 @@ export function App() {
 		setDetail( null );
 		setFocus( null );
 		setView( null );
-		setShown( null );
 		setPreview( null );
-		setChosenState( seed === null ? [] : loadChosen( seed ) );
+		setChosenState( seed === null ? null : loadChosen( seed ) );
 		known.current = null;
 		refresh();
 	}, [ slug, seed, refresh ] );
@@ -260,10 +258,10 @@ export function App() {
 		}
 		known.current = { slug, seeds };
 	}, [ site, slug, seed ] );
-	const setChosen = ( ids: string[] ) => {
-		setChosenState( ids );
+	const setChosen = ( id: string | null ) => {
+		setChosenState( id );
 		if ( seed !== null ) {
-			saveChosen( seed, ids );
+			saveChosen( seed, id );
 		}
 	};
 
@@ -301,25 +299,23 @@ export function App() {
 	const auto = stepOf( detail, chosen );
 	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself;
 	// 5 and 6 open as soon as Claude's sketches land and the design is applied.
-	const step: Step = view === 4 && auto >= 3 && chosen.length ? 4 : view && view <= auto ? view : ( ( auto >= 5 ? auto : Math.min( auto, 3 ) ) as Step );
-	const proposals = detail?.build?.proposals ?? [];
-	const proposal = proposals.find( ( p ) => p.name === shown )?.name ?? proposals[ 0 ]?.name ?? 'a';
+	const step: Step = view === 4 && auto >= 3 && chosen ? 4 : view && view <= auto ? view : ( ( auto >= 5 ? auto : Math.min( auto, 3 ) ) as Step );
 	const continueToBuild = async () => {
 		if ( ! detail ) {
 			return;
 		}
 		try {
-			// The theme keeps one pick; the first chosen is recorded last so it is the one kept.
-			for ( const id of [ ...chosen ].reverse() ) {
-				await postJson( `/api/studio/${ detail.record.seed }/pick`, { id } );
+			if ( ! chosen ) {
+				return;
 			}
+			await postJson( `/api/studio/${ detail.record.seed }/pick`, { id: chosen } );
 			setDetail( await getJson<StudioDetail>( `/api/studio/${ detail.record.seed }` ) );
 			setView( 4 );
 		} catch ( e ) {
 			setError( ( e as Error ).message );
 		}
 	};
-	const picked = chosen.length ? chosen : detail?.record.picked ? [ detail.record.picked ] : [];
+	const picked = chosen ?? detail?.record.picked ?? null;
 
 	// A run: steps and the step's panel on the left, the designs large on the right.
 	return (
@@ -348,18 +344,18 @@ export function App() {
 						<div className="min-h-0 flex-1">
 							{ step === 2 && <StepDraw detail={ detail } /> }
 							{ step === 3 && <ChoosePanel detail={ detail } chosen={ chosen } setChosen={ setChosen } focus={ focus } setFocus={ setFocus } onContinue={ () => void continueToBuild() } /> }
-							{ step === 4 && <BuildPanel detail={ detail } chosen={ picked } onBack={ () => setView( 3 ) } /> }
-							{ step === 5 && <ReviewPanel detail={ detail } shown={ proposal } setShown={ setShown } onBack={ () => setView( 4 ) } /> }
+							{ step === 4 && picked && <BuildPanel detail={ detail } chosen={ picked } onBack={ () => setView( 3 ) } /> }
+							{ step === 5 && <ReviewPanel detail={ detail } onBack={ () => setView( 4 ) } /> }
 							{ step === 6 && <TestPanel detail={ detail } preview={ preview } onBack={ () => setView( 5 ) } /> }
 						</div>
 					) }
 				</aside>
 				<main className="min-w-0 flex-1 overflow-auto bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.06)_1px,transparent_0)] [background-size:20px_20px] p-8">
 					{ ! detail && ! error && <p className="text-stone-500">Loading…</p> }
-					{ detail && step === 2 && <ChooseCanvas detail={ detail } chosen={ [] } focus={ null } setFocus={ () => undefined } /> }
+					{ detail && step === 2 && <ChooseCanvas detail={ detail } chosen={ null } focus={ null } setFocus={ () => undefined } /> }
 					{ detail && step === 3 && <ChooseCanvas detail={ detail } chosen={ chosen } focus={ focus } setFocus={ setFocus } /> }
-					{ detail && step === 4 && <BuildCanvas detail={ detail } chosen={ picked } /> }
-					{ detail && step === 5 && <ReviewCanvas detail={ detail } shown={ proposal } /> }
+					{ detail && step === 4 && picked && <BuildCanvas detail={ detail } chosen={ picked } /> }
+					{ detail && step === 5 && <ReviewCanvas detail={ detail } /> }
 					{ detail && step === 6 && <TestCanvas preview={ preview } /> }
 				</main>
 			</div>

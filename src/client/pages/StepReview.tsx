@@ -8,37 +8,24 @@ import { approvePrompt, reviseProposalPrompt } from '../prompts';
 export const sketchUrl = ( seed: number, name: string, version: string ) => `/api/studio/${ seed }/sketch/${ encodeURIComponent( name ) }?v=${ encodeURIComponent( version ) }`;
 
 /** Step 5, left: Claude's note about the proposal, its questions, and the go-ahead to paste. */
-export function ReviewPanel( { detail, shown, setShown, onBack }: { detail: StudioDetail; shown: string; setShown: ( name: string ) => void; onBack: () => void } ) {
-	const proposals = detail.build?.proposals ?? [];
+export function ReviewPanel( { detail, onBack }: { detail: StudioDetail; onBack: () => void } ) {
+	const name = detail.build?.proposal?.name ?? detail.record.picked ?? '';
 	const [ answers, setAnswers ] = useState( '' );
 	const [ change, setChange ] = useState( '' );
 	const [ asked, setAsked ] = useState<'go' | 'change' | null>( null );
-	const two = proposals.length > 1;
 	const note = detail.build?.note;
 	return (
 		<div>
 			<button type="button" className="mb-4 text-sm font-medium text-stone-500 hover:text-ink" onClick={ onBack }>
 				← Back to the hand-off prompt
 			</button>
-			<StepHeader n={ 5 } title={ two ? 'Review the proposals' : 'Review the proposal' }>
-				<p>
-					Claude turned { two ? 'the designs you chose into two proposals' : 'the design you chose into a proposal' }: the real header, opening and a home section, in the site's own colours and fonts, with the copy from your brief. { two ? 'Look at each on the right.' : 'It is on the right.' }
-				</p>
+			<StepHeader n={ 5 } title="Review the proposal">
+				<p>Claude turned the design you chose into a proposal: the real header, opening and a home section, in the site's own colours and fonts, with the copy from your brief. It is on the right.</p>
 			</StepHeader>
-
-			{ two && (
-				<div className="mb-5 flex gap-2" role="group" aria-label="Proposal">
-					{ proposals.map( ( p ) => (
-						<button key={ p.name } type="button" aria-pressed={ shown === p.name } onClick={ () => setShown( p.name ) } className="rounded-lg px-3 py-1.5 text-sm font-semibold ring-1 ring-black/10 aria-pressed:bg-ink aria-pressed:text-white">
-							Proposal { p.name.toUpperCase() }
-						</button>
-					) ) }
-				</div>
-			) }
 
 			<section className="rounded-2xl bg-white p-4 ring-1 ring-black/5">
 				<h2 className="mb-2 text-xs font-semibold tracking-widest text-stone-500 uppercase">What Claude says about it</h2>
-				{ note ? <Markdown text={ note } /> : <p className="text-sm text-stone-500">Claude hasn't written its note yet (PROPOSALS.md in the run folder). Its questions are in the chat panel meanwhile.</p> }
+				{ note ? <Markdown text={ note } /> : <p className="text-sm text-stone-500">Claude hasn't written its note yet (PROPOSAL.md in the run folder). Its questions are in the chat panel meanwhile.</p> }
 			</section>
 
 			<ol className="mt-6 space-y-5">
@@ -55,19 +42,19 @@ export function ReviewPanel( { detail, shown, setShown, onBack }: { detail: Stud
 					</Button>
 					{ asked === 'change' && change.trim() && (
 						<div className="mt-3">
-							<CopyBlock text={ reviseProposalPrompt( detail, shown, change ) } label="Paste into the Claude chat panel" rows={ 10 } />
+							<CopyBlock text={ reviseProposalPrompt( detail, name, change ) } label="Paste into the Claude chat panel" rows={ 10 } />
 							<p className="mt-2 text-xs text-stone-500">The sketch on the right updates when Claude redraws it.</p>
 						</div>
 					) }
 				</li>
 				<li>
-					<p className="text-sm font-semibold">3. Happy with { two ? `proposal ${ shown.toUpperCase() }` : 'it' }? Tell Claude to build it</p>
+					<p className="text-sm font-semibold">3. Happy with it? Tell Claude to build it</p>
 					<Button className="mt-2" onClick={ () => setAsked( 'go' ) }>
-						Build { two ? `proposal ${ shown.toUpperCase() }` : 'this proposal' } →
+						Build this proposal →
 					</Button>
 					{ asked === 'go' && (
 						<div className="mt-3">
-							<CopyBlock text={ approvePrompt( detail, shown, answers ) } label="Paste into the Claude chat panel" rows={ 12 } />
+							<CopyBlock text={ approvePrompt( detail, name, answers ) } label="Paste into the Claude chat panel" rows={ 12 } />
 							<p className="mt-2 text-xs text-stone-500">Claude applies it, builds the blocks and pages and runs the theme's checks. Bench moves to step 6 as soon as the design is applied, so you can try the site while Claude finishes.</p>
 						</div>
 					) }
@@ -78,9 +65,9 @@ export function ReviewPanel( { detail, shown, setShown, onBack }: { detail: Stud
 }
 
 /** Step 5, right: the sketch itself, live, at desktop or phone width. */
-export function ReviewCanvas( { detail, shown }: { detail: StudioDetail; shown: string } ) {
+export function ReviewCanvas( { detail }: { detail: StudioDetail } ) {
 	const [ device, setDevice ] = useState<Device>( 'desktop' );
-	const proposal = detail.build?.proposals.find( ( p ) => p.name === shown ) ?? detail.build?.proposals[ 0 ];
+	const proposal = detail.build?.proposal;
 	if ( ! proposal ) {
 		return <p className="text-stone-500">No sketch yet.</p>;
 	}

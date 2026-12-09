@@ -44,31 +44,28 @@ export function morePrompt( detail: StudioDetail ): string {
 	return `Bench has rolled four more starting points in ${ w.run }. Read ${ w.site }/CLAUDE.md, then hand them references, draw the new designs (t5 to t8), measure and judge again as its sections 3 and 4 say. The steps printed for this round are at the end of ${ w.run }/STEPS.md.`;
 }
 
-/** The hand-off: one proposal per design chosen, sketched where Bench shows it, with what Claude still needs written down. */
-export function buildPrompt( detail: StudioDetail, chosen: string[] ): string {
+/** The hand-off: one proposal from the design chosen, sketched where Bench shows it, with what Claude still needs written down. */
+export function buildPrompt( detail: StudioDetail, chosen: string ): string {
 	const w = where( detail );
-	const names = chosen.map( ( id ) => `${ nameOf( id ) } (${ w.run }/${ id })` );
-	const two = chosen.length > 1;
-	const letters = chosen.map( ( _, i ) => String.fromCharCode( 97 + i ) );
-	return `Build ${ w.name }'s site from the design${ two ? 's' : '' } I chose in Bench.
+	return `Build ${ w.name }'s site from the design I chose in Bench.
 
 Work in ${ w.theme }. Read its AGENTS.md and docs/playbook.md first and follow them.
 
-The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ names.join( ' and ' ) }. Bench recorded the pick in docs/design/studio.json; everything about the designs is in the run folder.
+The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ nameOf( chosen ) } (${ w.run }/${ chosen }). Bench recorded the pick in docs/design/studio.json; everything about the design is in that folder.
 
-My choice in Bench is my pick. Write ${ two ? 'one proposal for each of the two designs I chose' : 'one proposal, from the design I chose' }, and none from a design I didn't choose:
-1. Look at desktop.png and phone.png in ${ two ? 'each design\'s' : 'its' } folder, and read thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.
-2. Write ${ two ? 'each' : 'the' } proposal as the playbook says (concept, tokens, header, home sections, inner pages) and draw its sketch with \`composer design -- --answers=<file> --sketch=<name>\`, naming the sketch${ two ? 'es' : '' } ${ letters.join( ' and ' ) }. Bench shows docs/design/<name>.html to me as soon as it is written, so I look at ${ two ? 'them' : 'it' } there.
-3. Write ${ w.run }/PROPOSALS.md for me, in plain words: a short paragraph per proposal (what a visitor sees first, the layout, the home sections, type, imagery), what you assumed, and a "## Questions" section with only what you need from me before building (how people get in touch, missing facts). Bench shows this file beside the sketch${ two ? 'es' : '' }.
+My choice in Bench is my pick, so write one proposal, from that design only:
+1. Look at desktop.png and phone.png in its folder, and read thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.
+2. Write the proposal as the playbook says (concept, tokens, header, home sections, inner pages) and draw its sketch with \`composer design -- --answers=<file> --sketch=${ chosen }\`. Bench shows docs/design/${ chosen }.html to me as soon as it is written.
+3. Write ${ w.run }/PROPOSAL.md for me, in plain words: what a visitor sees first, the layout, the home sections, type and imagery, what you assumed, and a "## Questions" section with only what you need from me before building (how people get in touch, missing facts). Bench shows it beside the sketch.
 
-Then ask me those questions here, in one short message. When I've answered${ two ? ' and said which proposal' : ' and said go ahead' }, apply it with \`composer design -- --answers=<file>\`, build the blocks and pages it needs, and run \`composer check\` until it passes. Bench then lets me try the site in a local WordPress.`;
+Then ask me those questions here, in one short message. When I've answered and said go ahead, apply it with \`composer design -- --answers=<file>\`, build the blocks and pages it needs, and run \`composer check\` until it passes. Bench then lets me try the site in a local WordPress.`;
 }
 
-/** Step 5: go ahead with a proposal once the owner has answered Claude's questions. */
+/** Step 5: go ahead with the proposal once the owner has answered Claude's questions. */
 export function approvePrompt( detail: StudioDetail, name: string, answers: string ): string {
 	const w = where( detail );
 	const said = answers.trim();
-	return `Go ahead with proposal ${ name.toUpperCase() } (${ w.theme }/docs/design/${ name }.html) for ${ w.name }.${ said ? `
+	return `Go ahead with the proposal (${ w.theme }/docs/design/${ name }.html) for ${ w.name }.${ said ? `
 
 My answers to your questions:
 ${ said }` : '' }
@@ -76,13 +73,13 @@ ${ said }` : '' }
 Apply it with \`composer design -- --answers=<its file>\`, build the blocks and pages it needs, and run \`composer check\` until it passes. Commit the work in ${ w.theme } when the check passes, and tell me in one line when it is done.`;
 }
 
-/** Step 5: change a proposal's sketch before building. */
+/** Step 5: change the proposal's sketch before building. */
 export function reviseProposalPrompt( detail: StudioDetail, name: string, change: string ): string {
 	const w = where( detail );
-	return `Change proposal ${ name.toUpperCase() } for ${ w.name } before building it.
+	return `Change the proposal for ${ w.name } before building it.
 
 What I want:
 ${ change.trim() }
 
-Update its answers file and redraw the sketch with \`composer design -- --answers=<its file> --sketch=${ name }\` (Bench shows ${ w.theme }/docs/design/${ name }.html again when it changes), update ${ w.run }/PROPOSALS.md to match, and tell me in one line what changed. Don't apply it yet.`;
+Update its answers file and redraw the sketch with \`composer design -- --answers=<its file> --sketch=${ name }\` (Bench shows ${ w.theme }/docs/design/${ name }.html again when it changes), update ${ w.run }/PROPOSAL.md to match, and tell me in one line what changed. Don't apply it yet.`;
 }
