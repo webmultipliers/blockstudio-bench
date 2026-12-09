@@ -11,7 +11,7 @@ still runs. When either side changes one of these, this file and
 | --- | --- |
 | Theme | `webmultipliers/blockstudio-theme` |
 | Pinned commit | `819511d6a4ef2c6b2d2fc5b0f5bd1fbf2cd1c3fa` (0.12.0, PR #48, 2026-12-09) |
-| Versions Bench accepts | `>= 0.11.0` and `< 0.13.0`, read from `Version:` in the theme's `style.css` (new sites start from the newest tag in range, 0.12.0 today) |
+| Versions Bench accepts | `>= 0.11.0` and `< 0.14.0` (0.13.x hands the studio to Bench and keeps the hand-off files), read from `Version:` in the theme's `style.css` (new sites start from the newest tag in range, 0.12.0 today) |
 | Studio moved from | the theme's `composer design -- --roll/--refs/--more/--pick`, `npm run studio -- render`, `docs/design/brief.md` (0.12.0) |
 | `schema_version` | **None emitted.** See "Versioning" below. |
 
