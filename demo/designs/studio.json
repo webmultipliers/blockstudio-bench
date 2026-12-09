@@ -1,0 +1,150 @@
+{
+	"seed": 7301,
+	"isolation": "process",
+	"references": {
+		"asked": 0,
+		"loaded": 0
+	},
+	"candidates": [
+		{
+			"id": "t1",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					1,
+					2
+				],
+				"field": 0.65,
+				"type_ratio": 2
+			},
+			"measured": {
+				"result": "pass",
+				"why": []
+			},
+			"idea": "A wall of green with the promise in huge type",
+			"kept": {
+				"headline": true,
+				"field": true,
+				"type_ratio": true
+			},
+			"broke": "",
+			"refs": [],
+			"fonts": [
+				"Georgia (system)"
+			],
+			"group": "huge type on colour",
+			"verdict": "kept",
+			"reason": "Strong, readable and unlike the baseline."
+		},
+		{
+			"id": "t2",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					2,
+					1
+				],
+				"field": 1,
+				"type_ratio": 7.7
+			},
+			"measured": {
+				"result": "pass",
+				"why": []
+			},
+			"idea": "Quiet paper page, headline low like a caption",
+			"kept": {
+				"headline": true,
+				"field": true,
+				"type_ratio": true
+			},
+			"broke": "",
+			"refs": [],
+			"fonts": [
+				"Georgia (system)"
+			],
+			"group": "quiet editorial",
+			"verdict": "kept",
+			"reason": "Strong, readable and unlike the baseline."
+		},
+		{
+			"id": "t3",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					0,
+					2
+				],
+				"field": 0.3,
+				"type_ratio": 6.6
+			},
+			"measured": {
+				"result": "fail",
+				"why": [
+					"thumb.html scrolls sideways at phone width"
+				]
+			},
+			"idea": "Deep blue split with the action centred",
+			"kept": {
+				"headline": true,
+				"field": true,
+				"type_ratio": true
+			},
+			"broke": "",
+			"refs": [],
+			"fonts": [
+				"Georgia (system)"
+			]
+		},
+		{
+			"id": "t4",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					2,
+					2
+				],
+				"field": 0,
+				"type_ratio": 2.9
+			},
+			"measured": {
+				"result": "pass",
+				"why": []
+			},
+			"idea": "Yellow workshop sign",
+			"kept": {
+				"headline": true,
+				"field": true,
+				"type_ratio": true
+			},
+			"broke": "",
+			"refs": [],
+			"fonts": [
+				"Georgia (system)"
+			],
+			"group": "split screen",
+			"verdict": "cut",
+			"reason": "Reads too much like the baseline."
+		},
+		{
+			"id": "control",
+			"round": 1,
+			"control": true,
+			"measured": {
+				"result": "pass",
+				"why": []
+			}
+		}
+	],
+	"picked": null,
+	"critic": {
+		"picked": [
+			"t1",
+			"t2"
+		],
+		"apart": "Design 1 is a full field of colour with huge type; Design 2 is quiet and editorial with the headline low."
+	}
+}
