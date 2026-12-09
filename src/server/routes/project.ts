@@ -8,6 +8,7 @@ import { readSite, SiteError, sitePaths } from '../sites.js';
 import { themeZip, ZipError } from '../theme-zip.js';
 import { readiness } from '../build.js';
 import { PreviewError } from '../preview.js';
+import { takeScreenshot } from '../screenshot.js';
 
 class NotReady extends Error {}
 
@@ -70,6 +71,18 @@ export function projectRoutes( ctx: BenchContext ): Hono {
 			throw new NotReady( `Claude is still building the site: the theme's check finds ${ r.problems.length } thing${ r.problems.length === 1 ? '' : 's' } left. Try again when it passes.` );
 		}
 	};
+	// The theme's screenshot.png, from the site in Cove or else the sketch. A failure is logged, never fatal.
+	const screenshot = async ( slug: string, theme: string, url: string | null ) => {
+		const log = ( line: string ) => ctx.bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } );
+		try {
+			const from = await takeScreenshot( theme, url );
+			if ( from ) {
+				log( `screenshot.png taken from the ${ from === 'site' ? 'home page in Cove' : "proposal's sketch" } (1200×900).` );
+			}
+		} catch ( error ) {
+			log( `Could not take screenshot.png, keeping the one there: ${ String( ( error as Error ).message ).split( '\n' )[ 0 ] }` );
+		}
+	};
 	app.get( '/sites/:slug/preview', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
 		return c.json( await ctx.previews.status( meta.slug, paths.theme ) );
@@ -77,7 +90,11 @@ export function projectRoutes( ctx: BenchContext ): Hono {
 	app.post( '/sites/:slug/preview', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
 		await built( paths.theme );
-		return c.json( await ctx.previews.start( meta.slug, paths.theme ) );
+		const state = await ctx.previews.start( meta.slug, paths.theme );
+		if ( state.state === 'ready' ) {
+			await screenshot( meta.slug, paths.theme, state.url );
+		}
+		return c.json( state );
 	} );
 	app.post( '/sites/:slug/preview/login', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
@@ -88,6 +105,8 @@ export function projectRoutes( ctx: BenchContext ): Hono {
 	app.get( '/sites/:slug/theme.zip', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
 		await built( paths.theme );
+		const cove = await ctx.previews.status( meta.slug, paths.theme );
+		await screenshot( meta.slug, paths.theme, cove.state === 'ready' ? cove.url : null );
 		ctx.bus.emit( { type: 'log', data: `[${ meta.slug }] Building the theme zip (composer install --no-dev)…` } );
 		const zip = await themeZip( paths.theme, meta.slug, process.env, ( line ) => ctx.bus.emit( { type: 'log', data: `[${ meta.slug }] ${ line }` } ) );
 		ctx.bus.emit( { type: 'log', data: `[${ meta.slug }] Theme zip ready (${ Math.round( zip.length / 1024 ) } KB).` } );

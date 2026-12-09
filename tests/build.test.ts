@@ -11,6 +11,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildState, readiness, sketchPage } from '../src/server/build.js';
 import { firstUrl, Previews } from '../src/server/preview.js';
 import { shippedFiles } from '../src/server/theme-zip.js';
+import { pickedSketch, takeScreenshot } from '../src/server/screenshot.js';
+import { screenshotBrowser } from '../src/server/preflight.js';
+import http from 'node:http';
 import { stepOf } from '../src/client/wizard.js';
 import { approvePrompt, buildPrompt } from '../src/client/prompts.js';
 import type { StudioDetail } from '../src/shared/types.js';
@@ -158,6 +161,44 @@ describe( 'cove site', () => {
 		expect( firstUrl( '\x1b[32mhttps://a.localhost\x1b[0m.' ) ).toBe( 'https://a.localhost' );
 		expect( firstUrl( 'nothing' ) ).toBeNull();
 	} );
+} );
+
+describe( 'screenshot.png', () => {
+	const size = ( file: string ) => {
+		const png = fs.readFileSync( file );
+		return { width: png.readUInt32BE( 16 ), height: png.readUInt32BE( 20 ) };
+	};
+
+	it( 'finds the sketch of the picked design only', () => {
+		const design = path.join( theme, 'docs', 'design' );
+		expect( pickedSketch( theme ) ).toBeNull();
+		fs.writeFileSync( path.join( design, 'studio.json' ), '{"picked":"../x"}' );
+		expect( pickedSketch( theme ) ).toBeNull();
+		fs.writeFileSync( path.join( design, 'studio.json' ), '{"seed":1,"picked":"t3"}' );
+		expect( pickedSketch( theme ) ).toContain( '--wp--preset--color--base' );
+	} );
+
+	it( 'does nothing without a site or a sketch', async () => {
+		const bare = path.join( tmp, 'no-shot' );
+		fs.mkdirSync( bare );
+		expect( await takeScreenshot( bare, null ) ).toBeNull();
+		expect( fs.existsSync( path.join( bare, 'screenshot.png' ) ) ).toBe( false );
+	} );
+
+	it.runIf( screenshotBrowser() || process.env.CI )( 'takes 1200×900 from the site, or else the sketch', async () => {
+		expect( await takeScreenshot( theme, null ) ).toBe( 'sketch' );
+		expect( size( path.join( theme, 'screenshot.png' ) ) ).toEqual( { width: 1200, height: 900 } );
+		const server = http.createServer( ( _req, res ) => res.end( '<h1 style="height:3000px">Home</h1>' ) );
+		await new Promise<void>( ( done ) => server.listen( 0, '127.0.0.1', done ) );
+		try {
+			const { port } = server.address() as { port: number };
+			fs.rmSync( path.join( theme, 'screenshot.png' ) );
+			expect( await takeScreenshot( theme, `http://127.0.0.1:${ port }/` ) ).toBe( 'site' );
+			expect( size( path.join( theme, 'screenshot.png' ) ) ).toEqual( { width: 1200, height: 900 } );
+		} finally {
+			server.close();
+		}
+	}, 60_000 );
 } );
 
 describe( 'theme zip', () => {
