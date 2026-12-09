@@ -100,6 +100,19 @@ export class Workbench {
 		for ( const site of this.scan().sites ) {
 			parts.push( site.slug );
 			walk( site.designs, 0 );
+			// The proposals' sketches and the applied design, for steps 5 and 6.
+			if ( ! site.theme ) {
+				continue;
+			}
+			walk( path.join( site.theme, 'docs', 'design' ), 2 );
+			for ( const file of [ path.join( site.theme, 'design.json' ) ] ) {
+				try {
+					const stat = fs.statSync( file );
+					parts.push( `${ file }:${ stat.size }:${ stat.mtimeMs }` );
+				} catch {
+					// not there yet
+				}
+			}
 		}
 		return parts.join( '\n' );
 	}

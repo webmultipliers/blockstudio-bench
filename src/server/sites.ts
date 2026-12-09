@@ -315,7 +315,14 @@ otherwise, then \`studio render --studio=<run folder>\`.
 Once the owner has chosen in Bench, the pick is recorded in
 \`theme/docs/design/studio.json\`; the designs themselves stay in the run
 folder. Build from them by \`theme/docs/playbook.md\`, working in
-\`theme/\`.
+\`theme/\`. The owner's choice in Bench is their pick: write one proposal
+per design they chose (sketches named \`a\`, then \`b\`), never one from a
+design they passed over. Bench shows each \`theme/docs/design/<name>.html\`
+sketch as it lands, and beside it the run's \`PROPOSALS.md\`: write there,
+in plain words, what each proposal is, what you assumed, and a
+\`## Questions\` section with only what you need from the owner to build.
+Once a proposal is applied (\`design.json\` \`status: "set"\`), Bench lets
+the owner run the site in a local WordPress and download the theme as a zip.
 `;
 }
 

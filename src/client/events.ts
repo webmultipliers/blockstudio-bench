@@ -21,7 +21,7 @@ export function useBenchEvents( onChange: ( seed: number | null ) => void ) {
 			const time = new Date().toLocaleTimeString();
 			if ( parsed.type === 'log' ) {
 				setLines( ( all ) => [ ...all.slice( -999 ), `${ time } ${ String( parsed.data ) }` ] );
-			} else if ( parsed.type === 'site' ) {
+			} else if ( parsed.type === 'site' || parsed.type === 'preview' ) {
 				changed.current( null );
 			} else if ( parsed.type === 'sessions' ) {
 				changed.current( ( parsed.data as { seed?: number } ).seed ?? null );

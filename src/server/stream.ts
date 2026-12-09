@@ -5,7 +5,7 @@
  * like provider keys.
  */
 export interface BenchEvent {
-	type: 'log' | 'sessions' | 'site';
+	type: 'log' | 'sessions' | 'site' | 'preview';
 	data: unknown;
 }
 

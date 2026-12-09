@@ -10,7 +10,7 @@ export function StepStart( { site }: { site: SiteDetail } ) {
 	const started = site.sessions.length > 0;
 	return (
 		<div>
-			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step 1 of 4</p>
+			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step 1 of 6</p>
 			<h1 className="mt-1 text-3xl font-semibold tracking-tight">Tell Claude about { site.name }</h1>
 			<p className="mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">
 				You talk to Claude in VS Code's chat panel. It asks about the business, writes the brief with you, and starts drawing. This page follows along and shows the designs as they land.

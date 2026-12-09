@@ -58,12 +58,24 @@ while making a site:
 | `php scripts/new-project.php --name --slug --ns` | Makes the clone the site's own theme. `--ns` is never `starter`, the theme's placeholder namespace. |
 | `composer update --lock --no-interaction --no-ansi --no-progress` | Installs the theme's PHP tools for the agent that builds it. |
 
+And on the owner's request in step 6 (never on its own):
+
+| Command | Why |
+| --- | --- |
+| `git ls-files -z --cached --others --exclude-standard` and `git check-attr -z --stdin export-ignore`, in `theme/` | The files a theme zip takes: what `git archive` would (the theme's release does), from the working folder, minus `export-ignore` paths and folders. |
+| `composer install --no-dev --optimize-autoloader ...`, in a temporary copy | Blockstudio in the zip's `vendor/`, as the release does. The theme folder is only read. |
+| WordPress Playground (`@wp-playground/cli server`, with this Node), the theme mounted at `wp-content/themes/<slug>` | Step 6's local site. Its blueprint activates the theme, sets `blogname` from `scripts/deploy.json` `site_title` when there is one, and runs `wp bs pages sync --format=json`, the two things the theme's `scripts/post-deploy.sh` does that a fresh WordPress needs. |
+
 **Files Bench reads**:
 
 | File | Why |
 | --- | --- |
 | `style.css` (`Version:` only) | The version range above. |
 | `AGENTS.md` and `style.css` existing | Recognising a theme folder: `roll` refuses a run inside one, `pick` finds `<site>/theme`. |
+| `docs/design/<name>.html` with `docs/design/<name>.css` | Step 5: a proposal's sketch, as `composer design -- --answers=FILE --sketch=NAME` writes it. Shown sandboxed; its `<title>` names it; stylesheets, fonts and pictures it links inside the theme are inlined. `<name>` is `[a-z0-9][a-z0-9-]*`. |
+| `design.json` `status` only | Step 6 opens when it is `"set"` (a proposal applied with `--answers`). |
+| `scripts/deploy.json` `site_title` only | The local site's title, as the theme's deploy sets it. |
+| `vendor/autoload.php` existing | The local site needs the theme's PHP packages (Blockstudio). |
 
 Bench never reads back what it handed over: which design was picked is
 also in the run's own `studio.json`.
@@ -78,7 +90,9 @@ first chosen last, so the theme holds the first chosen.
 **What Bench's words tell the agent to use** (the site's `CLAUDE.md` and
 the build prompt; Bench never runs these itself): `theme/AGENTS.md`,
 `theme/docs/playbook.md`, `composer design -- --answers=FILE
-[--sketch=NAME]` and `composer check`.
+[--sketch=NAME]` and `composer check`. The owner's choice in Bench is the
+pick, so the prompt asks for one proposal per design chosen, sketches
+named `a` (and `b`); the theme's playbook says the same (theme PR 54).
 
 **What the theme takes from the hand-off**: `studio.json` `seed` (integer)
 and `picked` (a candidate id), which `--answers` records in `design.json`
@@ -246,5 +260,7 @@ Bench writes into the theme only at the pick (the two hand-off files above). Int
 
 - `STEPS.md`, what `roll` (and `more`) printed, for the agent in the developer's editor (the agent writes it when it rolls; Bench adds the second round).
 - `studio.lock` (`{ pid, startedAt }`), held while it runs `more` or `pick` there and removed afterwards.
+
+The agent adds one file Bench reads, because the build prompt asks for it: `PROPOSALS.md`, Claude's note to the owner about the proposals, with a `## Questions` section. Bench shows it in step 5 as plain Markdown (rendered as text, never as HTML).
 
 Besides run folders, a site's `designs/` holds `brief-<seed>.md`, the brief each run was rolled from.
