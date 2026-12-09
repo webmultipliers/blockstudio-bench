@@ -175,9 +175,14 @@ export const SETUP_STEPS = ( deps: Pick<SetupDeps, 'workspace' | 'source'> ): St
 				await x( 'git', [ 'init', '--quiet', '--initial-branch=main' ], theme, 30_000 );
 				await x( 'git', [ 'add', '--all' ], theme, 60_000 );
 				const message = `New site from blockstudio-theme ${ meta.themeTag }`;
-				// The developer's git name when one is set; a placeholder otherwise, so a fresh Mac does not stop here.
-				await x( 'git', [ 'commit', '--quiet', '--no-verify', '-m', message ], theme, 60_000 ).catch( () =>
-					x( 'git', [ '-c', `user.name=${ meta.name }`, '-c', 'user.email=bench@localhost', 'commit', '--quiet', '--no-verify', '-m', message ], theme, 60_000 )
+				// Whatever the developer's global git config says, this first
+				// commit must land: no signing (a gpg or 1Password signer that
+				// cannot run here fails with "failed to write commit object"),
+				// no hooks, and their git name when one is set, a placeholder
+				// otherwise, so a fresh Mac does not stop here either.
+				const commit = [ '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--no-verify', '--no-gpg-sign', '-m', message ];
+				await x( 'git', commit, theme, 60_000 ).catch( () =>
+					x( 'git', [ '-c', `user.name=${ meta.name }`, '-c', 'user.email=bench@localhost', ...commit ], theme, 60_000 )
 				);
 			},
 		},
@@ -374,7 +379,9 @@ export class Sites {
 			const r = await this.exec( meta.slug, bin, args, cwd, timeoutMs );
 			if ( ! r.ok ) {
 				const tail = lastWords( r.stderr || r.stdout );
-				throw new SiteError( r.timedOut ? `${ bin } took too long and was stopped.` : r.error?.includes( 'ENOENT' ) ? `${ bin } is not installed.` : `${ bin } ${ args[ 0 ] } failed${ tail ? `: ${ tail }` : '' }` );
+				// Name the subcommand, not an option before it (`git commit`, not `git -c`).
+				const what = args.find( ( a, i ) => ! a.startsWith( '-' ) && args[ i - 1 ] !== '-c' ) ?? '';
+				throw new SiteError( r.timedOut ? `${ bin } took too long and was stopped.` : r.error?.includes( 'ENOENT' ) ? `${ bin } is not installed.` : `${ bin } ${ what } failed${ tail ? `: ${ tail }` : '' }` );
 			}
 		};
 		try {

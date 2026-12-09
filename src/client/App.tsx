@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProjectReport, SiteDetail, SiteSummary, StudioDetail } from '../shared/types';
+import { SETUP_LIST } from '../shared/types';
 import { ApiError, download, getJson, postJson, token } from './api';
 import { Setup } from './components/Setup';
 import { Terminal } from './components/Terminal';
@@ -114,7 +115,6 @@ function Home( { report, sites, onCreated }: { report: ProjectReport; sites: Sit
 	);
 }
 
-const SETUP_LIST = [ 'Finding the newest theme version', 'Downloading blockstudio-theme', 'Making it the site\'s theme', 'Installing the theme\'s PHP tools', 'Installing the screenshot tools', 'Installing the browser that takes screenshots', 'Saving a first version with git' ];
 
 /** A site: its setup while it runs, then the brief and its design runs. */
 function SitePage( { site }: { site: SiteDetail } ) {
