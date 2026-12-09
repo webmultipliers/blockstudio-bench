@@ -47,6 +47,15 @@ function readLock( dir: string ): LockState | null {
 	}
 }
 
+function briefTitle( dir: string ): string {
+	try {
+		const first = fs.readFileSync( path.join( dir, 'site.md' ), 'utf8' ).split( '\n' ).find( ( line ) => line.trim() ) ?? '';
+		return first.replace( /^#+\s*/, '' ).trim().slice( 0, 80 );
+	} catch {
+		return '';
+	}
+}
+
 function summarise( dir: string, file: string, source: SessionSummary[ 'source' ] ): FoundSession | null {
 	let stat: fs.Stats;
 	try {
@@ -64,6 +73,7 @@ function summarise( dir: string, file: string, source: SessionSummary[ 'source' 
 		judged: false,
 		picked: null,
 		lock: source === 'studio' ? readLock( dir ) : null,
+		title: source === 'studio' ? briefTitle( dir ) : 'Kept in the theme',
 	};
 	try {
 		const record = parseStudio( JSON.parse( fs.readFileSync( file, 'utf8' ) ), file );

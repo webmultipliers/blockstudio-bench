@@ -15,6 +15,9 @@ import { serve } from '@hono/node-server';
 import { createApp } from '../src/server/index.js';
 import { preflight } from '../src/server/preflight.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
+import { Orchestrator } from '../src/server/orchestrator.js';
+import { resolveAgent } from '../src/server/runners/cli-adapter.js';
+import { themeCli } from '../src/server/bridge/theme-cli.js';
 
 const HOST = '127.0.0.1';
 
@@ -23,6 +26,7 @@ const { values } = parseArgs( {
 		target: { type: 'string', default: process.cwd() },
 		port: { type: 'string', default: '4173' },
 		studio: { type: 'string', multiple: true, default: [] },
+		agent: { type: 'string' },
 		help: { type: 'boolean', short: 'h', default: false },
 	},
 } );
@@ -33,7 +37,10 @@ if ( values.help ) {
   --target   A blockstudio-theme checkout (default: the current folder).
   --port     Port on 127.0.0.1 (default 4173). Bench stops if it is taken.
   --studio   A studio folder made with composer design -- --roll --studio=DIR,
-             when it is not in the temp folder. Repeat for more.` );
+             when it is not in the temp folder. Repeat for more.
+  --agent    claude or codex: the CLI that draws and judges (default: DESIGN_AGENT
+             if set, else claude, else codex). Each runs as its own process in
+             its own studio folder.` );
 	process.exit( 0 );
 }
 
@@ -61,13 +68,36 @@ if ( ! report.ready ) {
 	console.log( '\nThe theme does not meet the contract; Bench opens to show what is missing.' );
 }
 
+if ( values.agent && ! [ 'claude', 'codex' ].includes( values.agent ) ) {
+	console.error( '--agent must be claude or codex. For any other command, set DESIGN_AGENT.' );
+	process.exit( 1 );
+}
+let agent: ReturnType<typeof resolveAgent> = null;
+try {
+	agent = resolveAgent( values.agent );
+} catch ( error ) {
+	console.error( `DESIGN_AGENT could not be read: ${ ( error as Error ).message }` );
+	process.exit( 1 );
+}
+console.log( agent ? `  ✓ Agent: ${ agent.display }` : `  ! No agent CLI${ values.agent ? ` (${ values.agent } not found)` : '' }: Bench can review studios but not run them. Install claude or codex, or set DESIGN_AGENT.` );
+
 const token = crypto.randomBytes( 24 ).toString( 'base64url' );
 const origin = `http://${ HOST }:${ port }`;
 const redact = makeRedactor( process.env, [ token ] );
+const bus = new EventBus( redact );
+const orchestrator = new Orchestrator( {
+	target,
+	agent,
+	bus,
+	env: process.env,
+	theme: themeCli( target, process.env, ( line ) => bus.emit( { type: 'log', data: `[theme] ${ line }` } ) ),
+} );
 const app = createApp( {
 	target,
 	scan: { target, studios: ( values.studio ?? [] ).map( ( dir ) => path.resolve( dir ) ) },
-	bus: new EventBus( redact ),
+	bus,
+	orchestrator,
+	agent,
 	token,
 	origin,
 	hosts: [ `${ HOST }:${ port }` ],

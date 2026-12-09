@@ -7,6 +7,8 @@ import { createApp } from '../src/server/index.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { PREVIEW_CSP } from '../src/server/routes/studio.js';
 import type { BenchContext } from '../src/server/context.js';
+import { Orchestrator } from '../src/server/orchestrator.js';
+import type { ThemeCli } from '../src/server/bridge/theme-cli.js';
 
 const fixtures = path.resolve( 'tests/fixtures' );
 const ORIGIN = 'http://127.0.0.1:4173';
@@ -20,10 +22,13 @@ beforeAll( () => {
 	const theme = path.join( tmp, 'theme' );
 	fs.mkdirSync( theme );
 	fs.writeFileSync( path.join( theme, 'style.css' ), '/*\n * Theme Name: Starter\n * Version: 0.11.1\n */\n' );
+	const bus = new EventBus( makeRedactor( {}, [ TOKEN ] ) );
 	ctx = {
 		target: theme,
 		scan: { target: theme, scanDirs: [ fixtures ] },
-		bus: new EventBus( makeRedactor( {}, [ TOKEN ] ) ),
+		bus,
+		agent: null,
+		orchestrator: new Orchestrator( { target: theme, theme: {} as ThemeCli, agent: null, bus, env: {} } ),
 		token: TOKEN,
 		origin: ORIGIN,
 		hosts: [ '127.0.0.1:4173' ],
@@ -104,5 +109,21 @@ describe( 'pictures and pages', () => {
 		expect( names ).toContain( 'studio-pack-81734/studio.json' );
 		expect( names ).toContain( 'studio-pack-81734/contact-sheet.png' );
 		expect( names ).toContain( 'studio-pack-81734/critic/verdict.json' );
+	} );
+} );
+
+describe( 'actions', () => {
+	it( 'rejects a roll with no brief before running anything', async () => {
+		const res = await call( '/api/studio/roll', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { brief: 'short' } ) } );
+		expect( res.status ).toBe( 400 );
+	} );
+	it( 'rejects a retry of a candidate that passed', async () => {
+		const res = await call( '/api/studio/81734/retry', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { ids: [ 't1' ] } ) } );
+		expect( res.status ).toBe( 400 );
+		expect( ( await res.json() ).error ).toMatch( /t3, t4/ );
+	} );
+	it( 'refuses picking the control', async () => {
+		const res = await call( '/api/studio/81734/pick', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { id: 'control' } ) } );
+		expect( res.status ).toBe( 403 );
 	} );
 } );

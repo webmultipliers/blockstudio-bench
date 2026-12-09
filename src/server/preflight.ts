@@ -26,7 +26,7 @@ function read( file: string ): string | null {
 	}
 }
 
-export async function preflight( target: string, env: NodeJS.ProcessEnv = process.env ): Promise<ProjectReport> {
+export async function preflight( target: string, env: NodeJS.ProcessEnv = process.env ): Promise<Omit<ProjectReport, 'agent' | 'running'>> {
 	const checks: Check[] = [];
 	const add = ( check: Check ) => checks.push( check );
 
@@ -66,20 +66,20 @@ export async function preflight( target: string, env: NodeJS.ProcessEnv = proces
 	} );
 
 	const [ php, composer, claude, codex ] = await Promise.all( [ run( 'php', [ '-v' ] ), run( 'composer', [ '--version', '--no-ansi' ] ), run( 'claude', [ '--version' ] ), run( 'codex', [ '--version' ] ) ] );
-	add( { id: 'php', label: 'PHP 8.2 or later', ok: Boolean( php ), level: 'warn', detail: php ?? 'php not found on PATH', fix: 'Install PHP 8.2+ (needed to roll a studio from Bench, Milestone 2).' } );
-	add( { id: 'composer', label: 'Composer', ok: Boolean( composer ), level: 'warn', detail: composer ?? 'composer not found on PATH', fix: 'Install Composer (needed to roll a studio from Bench, Milestone 2).' } );
+	add( { id: 'php', label: 'PHP 8.2 or later (the theme\'s tools)', ok: Boolean( php ), level: 'warn', detail: php ?? 'php not found on PATH', fix: 'brew install php' } );
+	add( { id: 'composer', label: 'Composer (the theme\'s tools)', ok: Boolean( composer ), level: 'warn', detail: composer ?? 'composer not found on PATH', fix: 'brew install composer' } );
 	const playwright = fs.existsSync( path.join( target, 'node_modules', '@playwright', 'test', 'package.json' ) );
-	add( { id: 'playwright', label: 'Playwright in the theme', ok: playwright, level: 'warn', detail: playwright ? 'node_modules/@playwright/test' : 'not installed in the theme', fix: `cd ${ target } && npm ci && npx playwright install chromium` } );
+	add( { id: 'playwright', label: 'Screenshot tools in the theme (Playwright)', ok: playwright, level: 'warn', detail: playwright ? 'node_modules/@playwright/test' : 'Not installed yet in the theme folder.', fix: `cd ${ target } && npm ci && npx playwright install chromium` } );
 
 	const agent = ( env.DESIGN_AGENT ?? '' ).trim();
 	const clis = [ claude && `claude (${ claude })`, codex && `codex (${ codex })` ].filter( Boolean );
 	add( {
 		id: 'agents',
-		label: 'An agent CLI for blind designers',
+		label: 'Claude Code (draws the designs)',
 		ok: Boolean( agent ) || clis.length > 0,
 		level: 'warn',
 		detail: [ agent ? `DESIGN_AGENT=${ agent.split( /\s+/ )[ 0 ] }…` : 'DESIGN_AGENT not set', ...clis ].join( '; ' ) || 'none found',
-		fix: 'Install claude or codex, and set DESIGN_AGENT to the headless command, so runs are recorded as process-isolated.',
+		fix: 'npm install -g @anthropic-ai/claude-code && claude   # then log in once and quit',
 	} );
 
 	return {

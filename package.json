@@ -1,6 +1,6 @@
 {
 	"name": "blockstudio-bench",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "A localhost workbench for blockstudio-theme's design studio: read a studio run, see its contact sheet, rolls, measurements and the critic's record.",
 	"license": "GPL-2.0-or-later",
 	"type": "module",

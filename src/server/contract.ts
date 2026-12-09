@@ -119,3 +119,34 @@ export function parseStudio( data: unknown, where = 'studio.json' ): StudioRecor
 	}
 	return data as unknown as StudioRecord;
 }
+
+/**
+ * critic/verdict.json as the theme's critic PROMPT.md asks for it. Checked
+ * before render merges it, so a malformed verdict never reaches studio.json.
+ */
+export function checkVerdict( data: unknown, ids: string[] ): void {
+	checkSchemaVersion( data, 'critic/verdict.json' );
+	if ( ! isObject( data ) ) {
+		throw new ContractError( 'verdict.json is not a JSON object' );
+	}
+	if ( ! Array.isArray( data.candidates ) || ! data.candidates.length ) {
+		throw new ContractError( 'verdict.json: "candidates" must be a non-empty list' );
+	}
+	data.candidates.forEach( ( one, i ) => {
+		if ( ! isObject( one ) || typeof one.id !== 'string' || ! ids.includes( one.id ) ) {
+			throw new ContractError( `verdict.json: candidates[${ i }].id must be one of ${ ids.join( ', ' ) }` );
+		}
+		if ( one.verdict !== 'kept' && one.verdict !== 'cut' ) {
+			throw new ContractError( `verdict.json: candidates[${ i }].verdict must be "kept" or "cut"` );
+		}
+		if ( typeof one.group !== 'string' || typeof one.reason !== 'string' ) {
+			throw new ContractError( `verdict.json: candidates[${ i }] needs "group" and "reason" strings` );
+		}
+	} );
+	if ( ! isStringList( data.picked ) || data.picked.length > 2 || data.picked.some( ( id ) => ! ids.includes( id ) || id === 'control' ) ) {
+		throw new ContractError( 'verdict.json: "picked" must list at most two candidate ids, never the control' );
+	}
+	if ( typeof data.apart !== 'string' ) {
+		throw new ContractError( 'verdict.json: "apart" must be a string' );
+	}
+}
