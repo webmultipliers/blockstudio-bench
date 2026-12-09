@@ -25,6 +25,9 @@ export function statusOf( c: Candidate, criticPicks: string[] ): { text: string;
 	if ( criticPicks.includes( c.id ) ) {
 		return { text: '★ Critic’s pick', tone: 'text-accent' };
 	}
+	if ( c.verdict === 'refine' ) {
+		return { text: 'Critic: worth one more try', tone: 'text-amber-700' };
+	}
 	if ( c.verdict === 'cut' ) {
 		return { text: 'Critic: too close to the others', tone: 'text-amber-700' };
 	}

@@ -16,6 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTRACT, compareVersions, versionAccepted } from './contract.js';
 import { runProcess, type ProcResult } from './bridge/proc.js';
+import { studioCommand } from './bridge/studio-cli.js';
 import type { SiteSetup, SiteSummary } from '../shared/types.js';
 
 export const THEME_SOURCE = 'https://github.com/webmultipliers/blockstudio-theme.git';
@@ -168,12 +169,12 @@ export const SETUP_STEPS = ( deps: Pick<SetupDeps, 'workspace' | 'source'> ): St
 		},
 		{
 			id: 'npm',
-			label: () => 'Installing the screenshot tools (npm)',
+			label: () => 'Installing the theme\'s test tools (npm)',
 			run: ( meta, x ) => x( 'npm', [ 'ci', '--no-audit', '--no-fund' ], p( meta ).theme, 600_000 ),
 		},
 		{
 			id: 'browser',
-			label: () => 'Installing the browser that takes screenshots',
+			label: () => 'Installing the browser the theme\'s tests use',
 			run: ( meta, x ) => x( 'npx', [ '--no-install', 'playwright', 'install', 'chromium' ], p( meta ).theme, 900_000 ),
 		},
 		{
@@ -201,7 +202,7 @@ export const GUIDE_MARK = '<!-- Written by Blockstudio Bench. It rewrites this f
  * folder is, how to take the brief from the owner in the chat, how to
  * start and draw a design run where Bench will see it.
  */
-export function siteGuide( name: string, p: ReturnType<typeof sitePaths> ): string {
+export function siteGuide( name: string, p: ReturnType<typeof sitePaths>, studio: string = studioCommand() ): string {
 	return `${ GUIDE_MARK }
 # ${ name }
 
@@ -235,9 +236,16 @@ correct it before you roll.
 
 ## 2. Roll the run
 
+Bench runs the design studio. Its command is
+
 \`\`\`sh
-cd ${ p.theme }
-composer design -- --roll --brief=${ p.designs }/brief-<seed>.md --seed=<seed> --studio=${ p.designs }/design-studio-<seed>
+${ studio }
+\`\`\`
+
+(below, \`studio\` stands for that whole line). Roll the run:
+
+\`\`\`sh
+studio roll --brief=${ p.designs }/brief-<seed>.md --seed=<seed> --studio=${ p.designs }/design-studio-<seed>
 \`\`\`
 
 Bench opens the run as soon as the folder appears. The command prints the
@@ -256,9 +264,8 @@ Never a website: no page is screenshotted, a competitor's least of all.
 - Then choose up to ten objects from open collections (the steps name
   them), searched with words from the brief and picked from well down the
   results, into the run's \`refs.json\`.
-- Run \`composer design -- --refs --studio=<run folder>\` from \`theme/\`.
-  It refuses anything whose licence is not open, and hands each designer
-  its own share.
+- Run \`studio refs --studio=<run folder>\`. It refuses anything whose
+  licence is not open, and hands each designer its own share.
 
 ## 4. Draw, measure, judge
 
@@ -266,9 +273,10 @@ Never a website: no page is screenshotted, a competitor's least of all.
   and nothing else: don't read the other designs, the theme, or this
   file while drawing. Use a separate subagent per folder when you can,
   so the designs stay independent.
-- Measure: \`npm run studio -- render <run folder>\` (from \`theme/\`).
+- Measure: \`studio render --studio=<run folder>\`.
 - Then the critic (\`critic/PROMPT.md\`), render again, and refine the
-  survivors (\`REFINE.md\` in their folders), rendering after each.
+  survivors and any the critic sent to \`refine\` (\`REFINE.md\` in their
+  folders), rendering after each.
 - Tell the owner in one line when the designs are ready to look at in
   Bench. Never pick a design yourself: the owner chooses in Bench.
 
@@ -276,7 +284,7 @@ Never a website: no page is screenshotted, a competitor's least of all.
 
 When the owner asks for a change to one design (Design 1 is \`t1\`, and so
 on), edit only that folder's \`thumb.html\`, keep its idea unless asked
-otherwise, then render the run again.
+otherwise, then \`studio render --studio=<run folder>\`.
 
 ## Building the site
 

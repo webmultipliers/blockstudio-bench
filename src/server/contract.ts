@@ -83,8 +83,8 @@ function candidate( raw: unknown, i: number ): Candidate {
 			throw new ContractError( `${ at }.measured is not { result: pass|fail|unmeasured|missing, why: string[] }` );
 		}
 	}
-	if ( raw.verdict !== undefined && raw.verdict !== 'kept' && raw.verdict !== 'cut' ) {
-		throw new ContractError( `${ at }.verdict is not kept or cut` );
+	if ( raw.verdict !== undefined && ! [ 'kept', 'refine', 'cut' ].includes( raw.verdict as string ) ) {
+		throw new ContractError( `${ at }.verdict is not kept, refine or cut` );
 	}
 	if ( raw.kept !== undefined && ( ! isObject( raw.kept ) || ! Object.values( raw.kept ).every( ( v ) => typeof v === 'boolean' ) ) ) {
 		throw new ContractError( `${ at }.kept is not a map of axis to boolean` );
@@ -104,8 +104,8 @@ export function parseStudio( data: unknown, where = 'studio.json' ): StudioRecor
 	if ( data.isolation !== 'process' && data.isolation !== 'prompt-only' ) {
 		throw new ContractError( `${ where }: isolation is "${ String( data.isolation ) }", not process or prompt-only` );
 	}
-	if ( ! isObject( data.references ) || ! isNumber( data.references.asked ) || ! isNumber( data.references.loaded ) ) {
-		throw new ContractError( `${ where }: references is not { asked, loaded }` );
+	if ( ! isObject( data.references ) || ! isNumber( data.references.asked ) || ( ! isNumber( data.references.loaded ) && ! isNumber( data.references.accepted ) ) ) {
+		throw new ContractError( `${ where }: references is not { asked, loaded } or { asked, accepted }` );
 	}
 	if ( ! Array.isArray( data.candidates ) || ! data.candidates.length ) {
 		throw new ContractError( `${ where }: candidates is not a non-empty list` );
@@ -136,8 +136,8 @@ export function checkVerdict( data: unknown, ids: string[] ): void {
 		if ( ! isObject( one ) || typeof one.id !== 'string' || ! ids.includes( one.id ) ) {
 			throw new ContractError( `verdict.json: candidates[${ i }].id must be one of ${ ids.join( ', ' ) }` );
 		}
-		if ( one.verdict !== 'kept' && one.verdict !== 'cut' ) {
-			throw new ContractError( `verdict.json: candidates[${ i }].verdict must be "kept" or "cut"` );
+		if ( ! [ 'kept', 'refine', 'cut' ].includes( one.verdict as string ) ) {
+			throw new ContractError( `verdict.json: candidates[${ i }].verdict must be "kept", "refine" or "cut"` );
 		}
 		if ( typeof one.group !== 'string' || typeof one.reason !== 'string' ) {
 			throw new ContractError( `verdict.json: candidates[${ i }] needs "group" and "reason" strings` );

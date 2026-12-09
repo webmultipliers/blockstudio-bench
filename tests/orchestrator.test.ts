@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Orchestrator } from '../src/server/orchestrator.js';
 import { EventBus } from '../src/server/stream.js';
-import type { ThemeCli } from '../src/server/bridge/theme-cli.js';
+import type { StudioCli } from '../src/server/bridge/studio-cli.js';
 import type { ProcResult } from '../src/server/bridge/proc.js';
 import { acquireLock, LockedError } from '../src/server/bridge/lock.js';
 import { runProcess, splitWords } from '../src/server/bridge/proc.js';
@@ -22,7 +22,7 @@ let calls: string[];
 let lines: string[];
 
 /** A theme stand-in: roll writes studio.json like the theme; render marks a candidate pass when its thumb.html says PASS. */
-function fakeTheme(): ThemeCli {
+function fakeTheme(): StudioCli {
 	const record = ( dir: string ) => JSON.parse( fs.readFileSync( path.join( dir, 'studio.json' ), 'utf8' ) );
 	const write = ( dir: string, data: unknown ) => fs.writeFileSync( path.join( dir, 'studio.json' ), JSON.stringify( data ) );
 	return {
@@ -96,7 +96,7 @@ function fakeAgents( criticBadTimes = 1 ) {
 function make( agents = fakeAgents() ) {
 	const bus = new EventBus( ( s ) => s );
 	bus.subscribe( ( line ) => lines.push( line ) );
-	return new Orchestrator( { target: '/nowhere', theme: fakeTheme(), agent: { kind: 'custom', bin: '/bin/true', args: [], display: 'fake-agent' }, bus, env: {}, studioParent: parent, runAgentJob: agents } );
+	return new Orchestrator( { target: '/nowhere', studio: fakeTheme(), agent: { kind: 'custom', bin: '/bin/true', args: [], display: 'fake-agent' }, bus, env: {}, studioParent: parent, runAgentJob: agents } );
 }
 
 const until = async ( orch: Orchestrator, seed: number ) => {

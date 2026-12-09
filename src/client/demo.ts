@@ -118,7 +118,7 @@ async function setUp() {
 	await wait( 12000 );
 	state.title = state.site ?? state.title;
 	emit( 'log', `Demo: playing back what Claude does after you answer its questions in the chat.` );
-	emit( 'log', `[${ SLUG }] composer design -- --roll --brief=designs/brief-${ SEED }.md --seed=${ SEED } --studio=${ dirOf() }` );
+	emit( 'log', `[${ SLUG }] studio roll --brief=designs/brief-${ SEED }.md --seed=${ SEED } --studio=${ dirOf() }` );
 	state.rolled = true;
 	emit( 'sessions', { seed: SEED } );
 	void runStudio();
@@ -187,7 +187,7 @@ async function api( url: string, init?: RequestInit ): Promise<Response> {
 			return json( { error: 'This demo has one run. Reload the page to start again.' }, 409 );
 		}
 		state.title = state.site ?? state.title;
-		emit( 'log', `[${ SLUG }] composer design -- --roll --seed=${ SEED } --studio=${ dirOf() }` );
+		emit( 'log', `[${ SLUG }] studio roll --seed=${ SEED } --studio=${ dirOf() }` );
 		await wait( 900 );
 		state.rolled = true;
 		void runStudio();

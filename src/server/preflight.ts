@@ -6,6 +6,7 @@
  */
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { Check } from '../shared/types.js';
 import { CONTRACT, themeVersion, versionAccepted } from './contract.js';
@@ -38,7 +39,24 @@ export async function preflight(): Promise<{ checks: Check[]; ready: boolean }> 
 	add( { id: 'php', label: 'PHP 8.2 or later (the theme\'s tools)', ok: Boolean( php ), level: 'error', detail: php ?? 'php not found on PATH', fix: 'brew install php' } );
 	add( { id: 'composer', label: 'Composer (the theme\'s PHP packages)', ok: Boolean( composer ), level: 'error', detail: composer ?? 'composer not found on PATH', fix: 'brew install composer' } );
 
+	const browser = screenshotBrowser();
+	add( { id: 'browser', label: 'Screenshot browser (draws and measures each design)', ok: Boolean( browser ), level: 'error', detail: browser ?? 'Chromium for Playwright is not installed', fix: 'cd blockstudio-bench && npx playwright install chromium' } );
+
 	return { checks, ready: checks.every( ( c ) => c.ok || c.level !== 'error' ) };
+}
+
+/** The Chromium Bench's studio renders with, when it is on this computer. */
+export function screenshotBrowser(): string | null {
+	const named = process.env.BENCH_CHROMIUM;
+	if ( named ) {
+		return fs.existsSync( named ) ? named : null;
+	}
+	try {
+		const file = ( createRequire( import.meta.url )( 'playwright' ) as { chromium: { executablePath(): string } } ).chromium.executablePath();
+		return fs.existsSync( file ) ? file : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -58,17 +76,15 @@ export function themeChecks( theme: string, startedFrom: string | null = null ):
 		detail: ! style ? `No theme in ${ theme }` : version ? `${ startedFrom ? 'Started from' : 'Theme' } ${ version }` : 'No Version: in style.css',
 		fix: 'Make a new site; Bench pulls in a theme it reads.',
 	} );
+	// The studio is Bench's own (0.5): the theme needs only to take the pick.
 	const design = read( path.join( theme, 'scripts', 'design.php' ) );
-	const studio = fs.existsSync( path.join( theme, 'scripts', 'design', 'studio.mjs' ) );
 	checks.push( {
-		id: 'studio-tools',
-		label: 'Studio tools (--roll, npm run studio)',
-		ok: Boolean( design?.includes( "'roll'" ) ) && studio,
+		id: 'design-tool',
+		label: 'The theme takes a design (composer design -- --answers)',
+		ok: Boolean( design?.includes( "'answers:'" ) ),
 		level: 'error',
-		detail: design?.includes( "'roll'" ) && studio ? 'present' : 'missing from the theme',
-		fix: 'Make a new site; Bench pulls in a theme that has them.',
+		detail: design?.includes( "'answers:'" ) ? 'present' : 'scripts/design.php is missing or has no --answers',
+		fix: 'Make a new site; Bench pulls in a theme that has it.',
 	} );
-	const playwright = fs.existsSync( path.join( theme, 'node_modules', '@playwright', 'test', 'package.json' ) );
-	checks.push( { id: 'playwright', label: 'Screenshot tools (Playwright)', ok: playwright, level: 'error', detail: playwright ? 'installed' : 'not installed in the theme', fix: `cd ${ theme } && npm ci && npx playwright install chromium` } );
 	return { themeVersion: version, checks, ready: checks.every( ( c ) => c.ok ) };
 }

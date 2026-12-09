@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SiteSummary } from '../shared/types.js';
-import { themeCli } from './bridge/theme-cli.js';
+import { studioCli } from './bridge/studio-cli.js';
 import { Orchestrator, type OrchestratorDeps } from './orchestrator.js';
 import type { AgentConfig } from './runners/cli-adapter.js';
 import { scanSessions, type ScanOptions } from './sessions.js';
@@ -59,7 +59,7 @@ export class Workbench {
 					agent: this.deps.agent,
 					bus: this.deps.bus,
 					env: this.deps.env,
-					theme: themeCli( p.theme, this.deps.env, ( line ) => this.deps.bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ) ),
+					studio: studioCli( p.theme, this.deps.env, ( line ) => this.deps.bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ) ),
 				} );
 			this.orchestrators.set( slug, one );
 		}

@@ -1,8 +1,8 @@
 /**
- * Milestone 2: Bench runs the studio loop the theme describes in
- * `composer design -- --roll`'s output, step by step, with the theme's own
- * commands for every step that is the theme's, and an agent process per
- * folder for every step that is drawing or judging.
+ * Bench runs the studio loop its own `studio roll` describes, step by
+ * step, with the studio commands (bin/studio.ts) for every step that is
+ * not drawing or judging, and an agent process per folder for every step
+ * that is.
  *
  *   roll → (refs) → draw t1..t4 + control → render → critic → render → refine ×N → render
  *
@@ -24,7 +24,7 @@ import path from 'node:path';
 import type { StudioRecord } from '../shared/types.js';
 import { ContractError, checkVerdict, parseStudio } from './contract.js';
 import { acquireLock } from './bridge/lock.js';
-import type { ThemeCli } from './bridge/theme-cli.js';
+import type { StudioCli } from './bridge/studio-cli.js';
 import type { AgentConfig } from './runners/cli-adapter.js';
 import { runAgent } from './runners/cli-adapter.js';
 import { TIMEOUTS, type AgentJob, type Role } from './runners/types.js';
@@ -60,7 +60,7 @@ export interface RollInput {
 
 export interface OrchestratorDeps {
 	target: string;
-	theme: ThemeCli;
+	studio: StudioCli;
 	agent: AgentConfig | null;
 	bus: EventBus;
 	env: NodeJS.ProcessEnv;
@@ -140,7 +140,7 @@ export class Orchestrator {
 	}
 
 	private async render( seed: number, dir: string ): Promise<StudioRecord> {
-		await this.theme( seed, 'Taking screenshots and checking each design', this.deps.theme.describe( 'render', dir ), () => this.deps.theme.render( dir ) );
+		await this.theme( seed, 'Taking screenshots and checking each design', this.deps.studio.describe( 'render', dir ), () => this.deps.studio.render( dir ) );
 		return this.read( dir );
 	}
 
@@ -236,8 +236,8 @@ export class Orchestrator {
 		const briefFile = path.join( scratch, 'site.md' );
 		fs.writeFileSync( briefFile, brief + '\n' );
 		try {
-			this.step( seed, 'Setting up four random starting points', this.deps.theme.describe( 'roll', dir, `--seed=${ seed }` ) );
-			const result = await this.deps.theme.roll( { brief: briefFile, seed, studio: dir, designAgent: input.run === false ? '' : this.deps.agent?.display ?? '' } );
+			this.step( seed, 'Setting up four random starting points', this.deps.studio.describe( 'roll', dir, `--seed=${ seed }` ) );
+			const result = await this.deps.studio.roll( { brief: briefFile, seed, studio: dir, designAgent: input.run === false ? '' : this.deps.agent?.display ?? '' } );
 			if ( ! result.ok ) {
 				throw new InputError( `Roll failed: ${ ( result.stderr || result.stdout || result.error || '' ).trim().split( '\n' ).slice( -3 ).join( ' / ' ) }` );
 			}
@@ -258,7 +258,7 @@ export class Orchestrator {
 		if ( input.run !== false ) {
 			this.job( seed, dir, 'Run', async () => {
 				if ( refs.length ) {
-					await this.theme( seed, 'Fetching your references from open collections (rights checked)', this.deps.theme.describe( 'refs', dir ), () => this.deps.theme.refs( dir ) );
+					await this.theme( seed, 'Fetching your references from open collections (rights checked)', this.deps.studio.describe( 'refs', dir ), () => this.deps.studio.refs( dir ) );
 				}
 				const record = this.read( dir );
 				await this.draw( seed, dir, record.candidates.map( ( c ) => c.id ) );
@@ -287,9 +287,9 @@ export class Orchestrator {
 		}
 		const release = acquireLock( dir );
 		try {
-			const result = await this.deps.theme.more( dir );
+			const result = await this.deps.studio.more( dir );
 			if ( ! result.ok ) {
-				throw new InputError( `${ this.deps.theme.describe( 'more', dir ) } failed: ${ ( result.stderr || result.error || '' ).trim().split( '\n' ).slice( -2 ).join( ' / ' ) }` );
+				throw new InputError( `${ this.deps.studio.describe( 'more', dir ) } failed: ${ ( result.stderr || result.error || '' ).trim().split( '\n' ).slice( -2 ).join( ' / ' ) }` );
 			}
 			this.writeSteps( dir, result.stdout, 'Second round' );
 		} finally {
@@ -337,7 +337,7 @@ export class Orchestrator {
 	/** A second round of four, once, as the theme allows. */
 	more( seed: number, dir: string, refine = 1 ): void {
 		this.job( seed, dir, 'Another round', async () => {
-			await this.theme( seed, 'Setting up four more starting points', this.deps.theme.describe( 'more', dir ), () => this.deps.theme.more( dir ) );
+			await this.theme( seed, 'Setting up four more starting points', this.deps.studio.describe( 'more', dir ), () => this.deps.studio.more( dir ) );
 			const record = this.read( dir );
 			const fresh = record.candidates.filter( ( c ) => c.round === 2 && ! fs.existsSync( path.join( dir, c.id, 'thumb.html' ) ) ).map( ( c ) => c.id );
 			await this.draw( seed, dir, fresh );
@@ -398,9 +398,9 @@ export class Orchestrator {
 		const release = acquireLock( dir );
 		try {
 			// Quick and not a job: no step event, so the wizard does not go back to "drawing".
-			const result = await this.deps.theme.pick( dir, id );
+			const result = await this.deps.studio.pick( dir, id );
 			if ( ! result.ok ) {
-				throw new Error( `${ this.deps.theme.describe( 'pick', dir, id ) } failed: ${ ( result.stderr || result.error || '' ).trim().split( '\n' ).slice( -2 ).join( ' / ' ) }` );
+				throw new Error( `${ this.deps.studio.describe( 'pick', dir, id ) } failed: ${ ( result.stderr || result.error || '' ).trim().split( '\n' ).slice( -2 ).join( ' / ' ) }` );
 			}
 			this.log( seed, 'bench', `Picked ${ id }. The theme kept the run in docs/design/studio.json.` );
 		} finally {

@@ -1,58 +1,72 @@
 # Theme contract
 
-What Bench reads from `blockstudio-theme`, pinned to the commit it was
-written against. Bench is a reader of these shapes, never a second
-implementation of them. When the theme changes one, this file and
+Bench owns the design studio (since Bench 0.5): everything that happens
+before the owner chooses a design. `blockstudio-theme` owns everything
+after. This file pins the line between them: the files the studio writes,
+the two files the pick hands to the theme, and the theme commands Bench
+still runs. When either side changes one of these, this file and
 `src/server/contract.ts` change in the same pull request.
 
 | | |
 | --- | --- |
 | Theme | `webmultipliers/blockstudio-theme` |
 | Pinned commit | `819511d6a4ef2c6b2d2fc5b0f5bd1fbf2cd1c3fa` (0.12.0, PR #48, 2026-12-09) |
-| Tools cut | 0.11.0 (`0630781`, PR #44) |
 | Versions Bench accepts | `>= 0.11.0` and `< 0.13.0`, read from `Version:` in the theme's `style.css` (new sites start from the newest tag in range, 0.12.0 today) |
+| Studio moved from | the theme's `composer design -- --roll/--refs/--more/--pick`, `npm run studio -- render`, `docs/design/brief.md` (0.12.0) |
 | `schema_version` | **None emitted.** See "Versioning" below. |
 
-## Commands
+## The studio (Bench's)
 
-All run from the theme root, `shell: false`. Bench runs `--more` and `--pick`
-itself (and `--roll` through its API); the agent in the developer's editor
-runs `--roll` and `npm run studio`, as the site's `CLAUDE.md` says.
+`node <bench>/dist/bin/studio.js <command>` (`bin/studio.ts`,
+`src/server/studio/`). The agent in the developer's editor runs it as the
+site's `CLAUDE.md` says; Bench's own runner runs the same command.
 
 | Command | What it does | Writes |
 | --- | --- | --- |
-| `composer design -- --roll --brief=FILE [--seed=N] [--studio=DIR]` | Draws a seed and four candidate rolls, creates the studio folder outside the theme (refuses one inside it, or one that already holds `studio.json`) | `DIR/studio.json`, `DIR/{site,brief}.md`, `DIR/refs.json`, a folder per process (`t1`..`t4`, `control`, `critic`) each with `PROMPT.md`, `site.md`, `brief.md`; designers also `roll.json` |
-| `composer design -- --refs --studio=DIR` (0.12.0) | Reads the owner's files (`DIR/owner/`, `owner/owner.json`) and the open-collection objects in `DIR/refs.json` (`met`, `artic`, `cleveland`, by object id, never a URL), refuses any whose rights are not CC0, public domain or CC BY, and hands every designer the owner's files and a different two objects, the critic all of them. Replaces 0.11's `npm run studio -- refs`, which screenshotted web pages | `DIR/refs/<id>.jpg`, `DIR/lineage.json`, `DIR/<id>/refs/` and `DIR/<id>/refs.json`, `studio.json` `references` |
-| `npm run studio -- render DIR` | Renders and measures every candidate at both profiles, merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
-| `composer design -- --more --studio=DIR` | A second round of four (`t5`..`t8`, `round: 2`), once | `studio.json`, new folders |
-| `composer design -- --pick=tN --studio=DIR` | Records the owner's pick (never the control) | `DIR/studio.json` `picked`, and copies at `<theme>/docs/design/studio.json` and (0.12.0) `<theme>/docs/design/lineage.json` |
-| `composer design -- --answers=FILE` | Writes the seed and applies it; carries the picked roll into `design.json` as `roll` | theme files |
-| `composer check` | Repo rules, PHPUnit, PHPCS, PHPStan | nothing |
+| `roll --brief=FILE --studio=DIR [--seed=N]` | Draws four candidate rolls from the seed, creates the run folder (refuses one under a theme, or one that already holds `studio.json`) and prints the steps | `DIR/studio.json` (with `made_by: "blockstudio-bench <version>"`), `DIR/{site,brief}.md`, `DIR/refs.json`, `DIR/owner/owner.json`, a folder per process (`t1`..`t4`, `control`, `critic`) each with `PROMPT.md`, `site.md`, `brief.md`; designers also `roll.json` |
+| `refs --studio=DIR` | Reads the owner's files (`owner/`, `owner/owner.json`) and the open-collection objects in `refs.json` (`met`, `artic`, `cleveland`, by object id, never a URL), refuses any whose rights are not CC0, public domain or CC BY, and hands every designer the owner's files and a different two objects, the critic all of them | `DIR/refs/<id>.jpg`, `DIR/lineage.json`, `DIR/<id>/refs/` and `DIR/<id>/refs.json`, `studio.json` `references` and each candidate's `dealt` |
+| `render --studio=DIR` | Renders and measures every candidate at both profiles, merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
+| `more --studio=DIR` | A second round of four (`t5`..`t8`, `round: 2`), once | `studio.json`, new folders |
+| `pick --studio=DIR --id=tN [--theme=DIR]` | Records the owner's pick (never the control); the theme defaults to `<site>/theme` beside `<site>/designs/<run>` | `DIR/studio.json` `picked`; **the hand-off**: `<theme>/docs/design/studio.json` and `<theme>/docs/design/lineage.json` (merged by entry id) |
 
-Default studio folder: `sys_get_temp_dir()/design-studio-<seed>` (so
-`/tmp/design-studio-<seed>` on Linux, `$TMPDIR/design-studio-<seed>` on
-macOS). `--studio=DIR` can put it anywhere outside the theme, so Bench also
-takes extra folders with `--studio` at launch.
+The seed generator is Bench's own (`src/server/studio/roll.ts`): the same
+seed always draws the same roll in Bench, but not the roll the theme's PHP
+tool drew for that seed. Runs rolled by the theme still open; they carry no
+`made_by`.
 
 `DESIGN_AGENT` (environment) is the command that starts a headless agent in
-a folder. With it set, `--roll` records `isolation: "process"`; without it,
+a folder. With it set, `roll` records `isolation: "process"`; without it,
 `"prompt-only"`.
 
-Device profiles are the two projects in the theme's `playwright.config.js`:
-`desktop` (Playwright's "Desktop Chrome") and `phone` ("Pixel 7"). Picture
-files are named after them.
+Device profiles are the theme's two browser-test profiles: `desktop`
+(Playwright's "Desktop Chrome") and `phone` ("Pixel 7"). Picture files are
+named after them. The browser is Playwright's Chromium, installed by
+`npm install` in Bench (`BENCH_CHROMIUM` names another).
+
+## What Bench needs from the theme
+
+All run from the site's `theme/`, `shell: false`.
+
+| Command | What it does | Reads from the hand-off |
+| --- | --- | --- |
+| `php scripts/new-project.php --name --slug --ns` | Makes the clone the site's own theme | |
+| `composer design -- --answers=FILE [--sketch=NAME]` | Writes the seed (or only a sketch) and applies it | `docs/design/studio.json` `seed` and `picked`, recorded in `design.json` as `roll` |
+| `composer design -- --credits` | Writes `pages/credits` | `docs/design/lineage.json` entries marked `ships` |
+| `composer check` | Repo rules, PHPUnit, PHPCS, PHPStan; fails on a shipped reference or an uncredited shipped asset in `docs/design/lineage.json` | `docs/design/lineage.json` |
 
 ## `studio.json`
 
-Written by `--roll`, extended by `render`, `--more` and `--pick`.
+Written by `roll`, extended by `refs`, `render`, `more` and `pick`.
 
 ```ts
 interface StudioRecord {
   seed: number;
   isolation: 'process' | 'prompt-only';
-  references: { asked: number; loaded: number };
+  made_by?: string;                // "blockstudio-bench 0.5.0"; absent on a run the theme rolled
+  references: { asked: number; loaded?: number; owner?: number; accepted?: number;
+                refused?: { id: string; file?: string; why: string[] }[]; warnings?: string[] };
   candidates: Candidate[];
-  picked: string | null;            // owner's pick, set by --pick
+  picked: string | null;            // owner's pick, set by pick
   critic?: { picked: string[]; apart: string };   // after render reads verdict.json
 }
 
@@ -88,7 +102,7 @@ Written by the critic process, read by `render`.
 
 ```ts
 interface Verdict {
-  candidates: Array<{ id: string; group: string; verdict: 'kept' | 'cut'; reason: string }>;
+  candidates: Array<{ id: string; group: string; verdict: 'kept' | 'refine' | 'cut'; reason: string }>;
   picked: string[];                 // up to two ids; fewer means "draw another round"
   apart: string;                    // what each picked one does that the other does not
 }
@@ -145,9 +159,9 @@ Bench makes each site at `<workspace>/<slug>/` from a release tag of the theme (
 
 ## What Bench adds to a studio folder
 
-Bench writes nothing into the theme. Into a studio folder it adds only these:
+Bench writes into the theme only at the pick (the two hand-off files above). Into a run folder, besides what the studio commands write, it adds only these:
 
-- `STEPS.md`, what `--roll` (and `--more`) printed, for the agent in the developer's editor (the agent writes it when it rolls).
+- `STEPS.md`, what `roll` (and `more`) printed, for the agent in the developer's editor (the agent writes it when it rolls).
 
 Besides run folders, a site's `designs/` holds `brief-<seed>.md`, the brief each run was rolled from.
 - `studio.lock` (`{ pid, startedAt }`), held while it runs something there and removed afterwards.
@@ -155,4 +169,4 @@ Besides run folders, a site's `designs/` holds `brief-<seed>.md`, the brief each
 - `<id>/thumb.failed.html`, the previous drawing of a design that was redrawn by "Redraw the ones that failed".
 - `critic/verdict.rejected.json`, a verdict that failed the shape check twice, kept for reading. Render never merges it.
 
-Agent processes are started in `<studio>/<id>/` with the first line of the prompt only. `PROMPT.md` or `REFINE.md`, which the theme wrote, says everything else. An owner's change request is appended to that line between `<<<` and `>>>`.
+Agent processes are started in `<studio>/<id>/` with the first line of the prompt only. `PROMPT.md` or `REFINE.md`, which the studio wrote, says everything else. An owner's change request is appended to that line between `<<<` and `>>>`.
