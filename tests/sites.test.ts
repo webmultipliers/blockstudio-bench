@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProcResult } from '../src/server/bridge/proc.js';
-import { GUIDE_MARK, listSites, namespaceOf, pickTag, readSite, refreshGuide, Sites, slugify } from '../src/server/sites.js';
+import { spawnSync } from 'node:child_process';
+import { GUIDE_MARK, listSites, namespaceOf, pickTag, readSite, refreshGuide, SETUP_STEPS, Sites, slugify } from '../src/server/sites.js';
+import { SETUP_LIST } from '../src/shared/types.js';
 import { Workbench } from '../src/server/workbench.js';
 import { EventBus } from '../src/server/stream.js';
 
@@ -90,6 +92,39 @@ describe( 'sites', () => {
 		expect( saved.setup.state ).toBe( 'ready' );
 		expect( saved.themeTag ).toBe( 'v0.11.3' );
 		expect( listSites( ws ).map( ( s ) => s.slug ) ).toEqual( [ 'quayside-joinery' ] );
+	} );
+
+	it( 'lists on the page exactly the steps it runs', () => {
+		const meta = { name: 'Harbour Bakery', slug: 'harbour-bakery', created: '', themeTag: 'v1.0.0', setup: { state: 'running' as const, step: '', done: [] } };
+		const labels = SETUP_STEPS( { workspace: ws, source: '' } ).map( ( s ) => s.label( meta ) );
+		expect( labels.length + 1 ).toBe( SETUP_LIST.length );
+		expect( labels.at( -1 ) ).toBe( SETUP_LIST.at( -1 ) );
+	} );
+
+	it( 'saves the first version whatever the global git config asks for', async () => {
+		// A Mac set to sign every commit with a signer that cannot run here,
+		// and with no git name: the commit must still land.
+		const home = fs.mkdtempSync( path.join( os.tmpdir(), 'home-' ) );
+		const global = path.join( home, '.gitconfig' );
+		fs.writeFileSync( global, '[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /nonexistent/gpg\n' );
+		const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, GIT_CONFIG_GLOBAL: global, GIT_CONFIG_NOSYSTEM: '1' };
+		for ( const key of [ 'GIT_AUTHOR_NAME', 'GIT_COMMITTER_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL', 'EMAIL' ] ) {
+			delete env[ key ];
+		}
+		const theme = path.join( ws, 'harbour-bakery', 'theme' );
+		fs.mkdirSync( theme, { recursive: true } );
+		fs.writeFileSync( path.join( theme, 'style.css' ), '/* Version: 1.0.0 */' );
+		const meta = { name: 'Harbour Bakery', slug: 'harbour-bakery', created: '', themeTag: 'v1.0.0', setup: { state: 'running' as const, step: '', done: [] } };
+		const git = SETUP_STEPS( { workspace: ws, source: '' } ).find( ( s ) => s.id === 'git' )!;
+		await git.run( meta, async ( bin, args, cwd ) => {
+			const r = spawnSync( bin, args, { cwd, env, encoding: 'utf8' } );
+			if ( r.status !== 0 ) {
+				throw new Error( r.stderr );
+			}
+		} );
+		const log = spawnSync( 'git', [ 'log', '--format=%s' ], { cwd: theme, env, encoding: 'utf8' } );
+		expect( log.stdout.trim() ).toBe( 'New site from blockstudio-theme v1.0.0' );
+		fs.rmSync( home, { recursive: true, force: true } );
 	} );
 
 	it( 'stops at a failed step and picks up there on retry', async () => {

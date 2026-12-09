@@ -147,3 +147,10 @@ export interface StudioDetail {
 	/** The site's name, from the first line of the brief. */
 	title: string;
 }
+
+/**
+ * What the site page lists while a site is set up: the version lookup,
+ * then one line per step in src/server/sites.ts SETUP_STEPS, in order
+ * (tests/sites.test.ts holds the two together).
+ */
+export const SETUP_LIST = [ 'Finding the newest theme version', 'Downloading blockstudio-theme', 'Making it the site\'s theme', 'Installing the theme\'s PHP tools', 'Saving a first version with git' ] as const;
