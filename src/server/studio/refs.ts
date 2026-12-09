@@ -3,8 +3,7 @@
  * objects from open collections fetched by id, each item's own rights field
  * read and passed only for CC0, public domain or CC BY. Never a web page:
  * screenshots of other people's sites were what the studio used first, and
- * nobody had agreed to it. Moved from blockstudio-theme 0.12.0
- * (scripts/design/lib.php) so Bench owns the studio.
+ * nobody had agreed to it.
  */
 import fs from 'node:fs';
 import path from 'node:path';

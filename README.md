@@ -43,7 +43,7 @@ Next time, only steps 3 and 4 (`cd blockstudio-bench && npm start`). To update B
 2. **Tell Claude about it.** Bench shows a first message to paste into the Claude chat panel in VS Code. Claude reads the site's `CLAUDE.md`, asks you about the business (what it is, the headline, the main action, the facts, the voice), shows you the brief, and rolls a run with Bench's studio command: four random starting points and a baseline in `designs/design-studio-<seed>/`. Bench opens the run as soon as the folder appears.
 3. **Claude draws.** Still in the chat, Claude first asks whether you have photos of the business (the place, the work, the signs) and picks a few objects from open museum collections to look at; no website is ever copied. Then it draws each design, takes screenshots and checks them with Bench's studio command, and runs the critic. Allow the commands it asks to run. Each design shows up in Bench as it lands.
 4. **Choose.** Click a design to see it on desktop or phone. To change one, tell Claude in the chat ("Change design 2: bigger headline"); the picture updates when Claude is done. Choose one or two and press **Build with Claude →**.
-5. **Build.** Start a new chat in the Claude panel and paste the prompt Bench shows. Claude works in the site's `theme/` folder: it turns the chosen design into the theme's tokens, blocks and pages, shows you a sketch to approve, and runs the theme's checks.
+5. **Build.** Start a new chat in the Claude panel and paste the prompt Bench shows. Claude works in the site's `theme/` folder: it writes two proposals from what you chose, shows you a sketch of each to pick from, then turns that one into the theme's tokens, blocks and pages and runs the theme's checks.
 
 Each site folder looks like this:
 

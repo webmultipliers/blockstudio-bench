@@ -2,12 +2,10 @@
  * The design studio: where first screens are drawn before anything about a
  * site is decided, by agents told nothing about how its theme is built.
  *
- * Moved here from blockstudio-theme 0.12.0 (`composer design -- --roll`,
- * `--refs`, `--more`, `--pick`): none of it touches a theme until the pick,
- * and Bench is where runs are made and watched. The files are the ones the
- * theme wrote, so a run rolled by either reads the same, and the pick still
- * lands as `docs/design/studio.json` and `docs/design/lineage.json` in the
- * theme, which its `--answers` and `composer check` read.
+ * None of it touches a theme until the pick, which writes the two hand-off
+ * files CONTRACT.md defines (`docs/design/studio.json`,
+ * `docs/design/lineage.json`) and nothing else. What the theme does with
+ * them is the theme's business.
  *
  *   roll   a run folder with a roll per candidate, the control and the critic
  *   refs   the owner's files and open-collection objects, rights checked, dealt out
@@ -371,14 +369,22 @@ export function pickStudio( studio: string, id: string, theme: string | null ): 
 	if ( fs.existsSync( theirs ) ) {
 		const oursFile = path.join( docs, 'lineage.json' );
 		const ours = fs.existsSync( oursFile ) ? readJson<Json>( oursFile ) : {};
-		const entries = new Map<string, unknown>();
-		for ( const entry of [ ...( Array.isArray( ours.entries ) ? ours.entries : [] ), ...( ( readJson<Json>( theirs ).entries as unknown[] ) ?? [] ) ] ) {
+		const entries = new Map<string, Json>();
+		for ( const entry of Array.isArray( ours.entries ) ? ours.entries : [] ) {
 			if ( isObject( entry ) && str( entry, 'id' ) ) {
 				entries.set( str( entry, 'id' ), entry );
+			}
+		}
+		// The run's record of each input wins, except what the theme decided:
+		// whether the site ships it, and its credit line.
+		for ( const entry of ( readJson<Json>( theirs ).entries as unknown[] ) ?? [] ) {
+			if ( isObject( entry ) && str( entry, 'id' ) ) {
+				const before = entries.get( str( entry, 'id' ) );
+				entries.set( str( entry, 'id' ), before ? { ...entry, ships: before.ships === true, ...( 'credit' in before ? { credit: before.credit } : {} ) } : entry );
 			}
 		}
 		writeJson( oursFile, { entries: [ ...entries.values() ] } );
 	}
 	const lineage = fs.existsSync( theirs ) ? ` and where its inputs came from in ${ docs }/lineage.json` : '';
-	return `Picked ${ id }. The run is kept in ${ docs }/studio.json${ lineage } (not in the release zip), and the next \`composer design -- --answers\` records the roll in design.json.`;
+	return `Picked ${ id }. Handed to the theme as ${ docs }/studio.json${ lineage }.`;
 }
