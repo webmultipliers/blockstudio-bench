@@ -30,7 +30,7 @@ describe( 'contract', () => {
 		expect( () => parseStudio( { ...record(), isolation: 'api' } ) ).toThrow( /isolation is "api"/ );
 	} );
 	it( 'accepts 0.11.x to 0.13.x', () => {
-		expect( [ '0.10.4', '0.11.0', '0.11.1', '0.11.12', '0.12.0', '0.13.2', '0.14.0' ].map( versionAccepted ) ).toEqual( [ false, true, true, true, true, true, false ] );
+		expect( [ '0.10.4', '0.11.0', '0.11.1', '0.11.12', '0.12.0', '0.13.2', '0.14.0', '0.14.3', '0.15.0' ].map( versionAccepted ) ).toEqual( [ false, true, true, true, true, true, true, true, false ] );
 		expect( compareVersions( '0.11.10', '0.11.9' ) ).toBeGreaterThan( 0 );
 		expect( themeVersion( '/*\n * Theme Name: x\n * Version: 0.11.1\n */' ) ).toBe( '0.11.1' );
 	} );

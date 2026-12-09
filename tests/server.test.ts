@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/index.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { PREVIEW_CSP } from '../src/server/routes/studio.js';
+import { studioCommand } from '../src/server/bridge/studio-cli.js';
 import type { BenchContext } from '../src/server/context.js';
 import { Sites } from '../src/server/sites.js';
 import { Workbench } from '../src/server/workbench.js';
@@ -75,7 +76,7 @@ describe( 'reading a studio', () => {
 		expect( detail.record.critic.picked ).toEqual( [ 't1' ] );
 		expect( detail.files.find( ( f: { id: string } ) => f.id === 't1' ).images ).toEqual( { desktop: 't1/desktop.png', phone: 't1/phone.png' } );
 		expect( detail.files.find( ( f: { id: string } ) => f.id === 't4' ).thumb ).toBe( false );
-		expect( detail.commands.map( ( c: { command: string } ) => c.command ) ).toContain( `composer design -- --pick=t1 --studio=${ studioDir }` );
+		expect( detail.commands.map( ( c: { command: string } ) => c.command ) ).toContain( `${ studioCommand() } pick --studio=${ studioDir } --id=t1` );
 	} );
 	it( 'refuses a seed that is not digits', async () => {
 		expect( ( await call( '/api/studio/81734x' ) ).status ).toBe( 403 );

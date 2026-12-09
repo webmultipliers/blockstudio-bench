@@ -21,7 +21,7 @@ export interface AgentConfig {
 	/** Words around the prompt; the prompt goes at promptIndex (default: last). */
 	args: string[];
 	promptIndex?: number;
-	/** Shown to the user, and passed to the theme as DESIGN_AGENT so --roll records process isolation. */
+	/** Shown to the user, and passed to `studio roll` as DESIGN_AGENT so the run records process isolation. */
 	display: string;
 }
 
