@@ -278,9 +278,10 @@ otherwise, then \`studio render --studio=<run folder>\`.
 
 ## Building the site
 
-Once the owner has chosen in Bench, the run is kept in
-\`theme/docs/design/studio.json\`. Build from it by
-\`theme/docs/playbook.md\`, working in \`theme/\`.
+Once the owner has chosen in Bench, the pick is recorded in
+\`theme/docs/design/studio.json\`; the designs themselves stay in the run
+folder. Build from them by \`theme/docs/playbook.md\`, working in
+\`theme/\`.
 `;
 }
 

@@ -344,6 +344,18 @@ export async function gatherRefs( studio: string, fetcher: Fetcher = fetchUrl, n
 	return { report, owner: owner.length, accepted: refs.length, refused, warnings };
 }
 
+/** What `pick` hands the theme as docs/design/studio.json (CONTRACT.md, "The hand-off"). */
+export interface Handoff {
+	seed: number;
+	picked: string;
+	made_by: string;
+	picked_at: string;
+}
+
+export function handoff( run: { seed: number; made_by?: string }, id: string, at: Date ): Handoff {
+	return { seed: run.seed, picked: id, made_by: run.made_by ?? MADE_BY, picked_at: at.toISOString().replace( /\.\d+Z$/, 'Z' ) };
+}
+
 /** The theme beside a Bench site's designs folder: <site>/designs/<run> → <site>/theme. */
 export function themeBeside( studio: string ): string | null {
 	const guess = path.resolve( studio, '..', '..', 'theme' );
@@ -351,7 +363,7 @@ export function themeBeside( studio: string ): string | null {
 }
 
 /** Record the owner's pick, and carry the run and where its inputs came from into the theme. */
-export function pickStudio( studio: string, id: string, theme: string | null ): string {
+export function pickStudio( studio: string, id: string, theme: string | null, now = () => new Date() ): string {
 	const run = readRun( studio );
 	const candidate = run.candidates.find( ( c ) => c.id === id );
 	if ( ! candidate || candidate.control ) {
@@ -364,7 +376,8 @@ export function pickStudio( studio: string, id: string, theme: string | null ): 
 	writeJson( path.join( studio, 'studio.json' ), run );
 	const docs = path.join( theme, 'docs', 'design' );
 	fs.mkdirSync( docs, { recursive: true } );
-	writeJson( path.join( docs, 'studio.json' ), run );
+	// The theme gets the pick, not the run: the run stays in designs/.
+	writeJson( path.join( docs, 'studio.json' ), handoff( run, id, now() ) );
 	const theirs = path.join( studio, 'lineage.json' );
 	if ( fs.existsSync( theirs ) ) {
 		const oursFile = path.join( docs, 'lineage.json' );

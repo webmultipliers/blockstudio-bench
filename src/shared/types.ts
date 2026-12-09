@@ -110,8 +110,6 @@ export interface LockState {
 export interface SessionSummary {
 	seed: number;
 	dir: string;
-	/** `studio` is a run folder from `studio roll`; `kept` is the theme's docs/design/studio.json. */
-	source: 'studio' | 'kept';
 	modified: string;
 	isolation: Isolation | null;
 	candidates: number;

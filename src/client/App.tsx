@@ -154,7 +154,7 @@ function SitePage( { site }: { site: SiteDetail } ) {
 			</div>
 		);
 	}
-	const runs = site.sessions.filter( ( s ) => s.source === 'studio' );
+	const runs = site.sessions;
 	return (
 		<div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
 			<StepStart site={ site } />
@@ -242,7 +242,7 @@ export function App() {
 		if ( ! site || seed !== null || site.slug !== slug ) {
 			return;
 		}
-		const seeds = new Set( site.sessions.filter( ( s ) => s.source === 'studio' && ! s.error ).map( ( s ) => s.seed ) );
+		const seeds = new Set( site.sessions.filter( ( s ) => ! s.error ).map( ( s ) => s.seed ) );
 		if ( known.current?.slug === slug ) {
 			const fresh = [ ...seeds ].find( ( s ) => ! known.current!.seeds.has( s ) );
 			if ( fresh !== undefined ) {

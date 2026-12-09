@@ -65,7 +65,7 @@ export class Workbench {
 	summaries(): SiteSummary[] {
 		const runs = scanSessions( this.scan() );
 		return listSites( this.workspace ).map( ( meta ) => {
-			const mine = runs.filter( ( r ) => r.summary.site === meta.slug && r.summary.source === 'studio' );
+			const mine = runs.filter( ( r ) => r.summary.site === meta.slug );
 			return summaryOf( this.workspace, meta, mine.length );
 		} );
 	}
@@ -100,12 +100,6 @@ export class Workbench {
 		for ( const site of this.scan().sites ) {
 			parts.push( site.slug );
 			walk( site.designs, 0 );
-			const kept = path.join( site.theme, 'docs', 'design', 'studio.json' );
-			try {
-				parts.push( `${ kept }:${ fs.statSync( kept ).mtimeMs }` );
-			} catch {
-				// no kept run
-			}
 		}
 		return parts.join( '\n' );
 	}

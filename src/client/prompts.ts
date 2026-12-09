@@ -53,7 +53,7 @@ export function buildPrompt( detail: StudioDetail, chosen: string[] ): string {
 
 Work in ${ w.theme }. Read its AGENTS.md and docs/playbook.md first and follow them.
 
-The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ names.join( ' and ' ) }. The run is kept in docs/design/studio.json.
+The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ names.join( ' and ' ) }. Bench recorded the pick in docs/design/studio.json; everything about the designs is in the run folder.
 
 The playbook asks for two proposals and lets me pick between them. Grow them from ${ two ? 'the two designs I chose' : `the design I chose and one other design the run kept, in a different layout (never the control)` }:
 1. For each, look at desktop.png and phone.png in its folder, and read its thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.

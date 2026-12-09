@@ -194,8 +194,12 @@ describe( 'the commands', () => {
 		expect( themeBeside( studio ) ).toBe( path.join( site, 'theme' ) );
 		expect( () => pickStudio( studio, 'control', themeBeside( studio ) ) ).toThrow( /control cannot be picked/ );
 		pickStudio( studio, 't2', themeBeside( studio ) );
+		// The theme gets the pick only; the run stays in designs/ with its pick recorded.
 		const kept = JSON.parse( fs.readFileSync( path.join( site, 'theme', 'docs', 'design', 'studio.json' ), 'utf8' ) );
-		expect( [ kept.seed, kept.picked ] ).toEqual( [ 42, 't2' ] );
+		expect( Object.keys( kept ).sort() ).toEqual( [ 'made_by', 'picked', 'picked_at', 'seed' ] );
+		expect( [ kept.seed, kept.picked, kept.made_by ] ).toEqual( [ 42, 't2', 'blockstudio-bench 0.5.0' ] );
+		expect( kept.picked_at ).toMatch( /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/ );
+		expect( readRun( studio ).picked ).toBe( 't2' );
 		const handed = path.join( site, 'theme', 'docs', 'design', 'lineage.json' );
 		expect( JSON.parse( fs.readFileSync( handed, 'utf8' ) ).entries ).toHaveLength( 1 );
 		// What the theme decided about an input survives a second pick.
