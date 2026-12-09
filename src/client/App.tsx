@@ -8,6 +8,7 @@ import { StepBrief } from './pages/StepBrief';
 import { ChooseCanvas, ChoosePanel } from './pages/StepChoose';
 import { StepDraw } from './pages/StepDraw';
 import { BuildCanvas, BuildPanel } from './pages/StepBuild';
+import { DEMO } from './demo';
 import { STEPS, loadChosen, saveChosen, stepOf, type Step } from './wizard';
 
 /** The open run lives in the address (#/81734), so a reload comes back to it. */
@@ -127,10 +128,17 @@ export function App() {
 		}
 	};
 
+	const banner = DEMO && (
+		<div className="bg-ink px-4 py-2 text-center text-sm text-white">
+			<strong>Demo.</strong> This is the real Bench interface with example designs. Nothing here calls Claude; the drawing is replayed. Run Bench on your computer to design your own site.
+		</div>
+	);
+
 	// Home: one big question, like starting a new project anywhere else.
 	if ( seed === null ) {
 		return (
 			<div className="min-h-screen">
+				{ banner }
 				<header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
 					<Logo />
 					{ report && <span className="text-xs text-stone-500">Theme { report.themeVersion } · { report.target }</span> }
@@ -163,12 +171,13 @@ export function App() {
 	// A run: steps and the step's panel on the left, the designs large on the right.
 	return (
 		<div className="flex h-screen flex-col">
+			{ banner }
 			<header className="flex items-center gap-4 border-b border-black/5 bg-white/70 px-5 py-3 backdrop-blur">
 				<Logo />
 				<span className="text-stone-300">/</span>
 				<span className="truncate font-medium">{ detail?.title || `Run ${ seed }` }</span>
 				<div className="ml-auto flex items-center gap-2">
-					{ detail && (
+					{ detail && ! DEMO && (
 						<button type="button" className="rounded-lg px-3 py-1.5 text-sm text-stone-600 hover:bg-black/5" onClick={ () => void download( `/api/studio/${ detail.record.seed }/export`, `studio-${ detail.record.seed }.zip` ) }>
 							Download run
 						</button>

@@ -17,6 +17,7 @@
 	},
 	"scripts": {
 		"build": "vite build && tsc -p tsconfig.server.json",
+		"build:demo": "vite build --config vite.demo.config.ts --mode demo",
 		"dev:client": "vite",
 		"start": "node dist/bin/cli.js",
 		"prepack": "npm run build",
