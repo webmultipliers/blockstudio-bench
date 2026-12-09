@@ -4,6 +4,7 @@ import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/server/index.js';
+import { Previews } from '../src/server/preview.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { PREVIEW_CSP } from '../src/server/routes/studio.js';
 import { studioCommand } from '../src/server/bridge/studio-cli.js';
@@ -35,6 +36,7 @@ beforeAll( () => {
 	ctx = {
 		bench: new Workbench( { sites, bus, env: {} } ),
 		bus,
+		previews: new Previews( { env: {}, onChange: () => undefined } ),
 		token: TOKEN,
 		origin: ORIGIN,
 		hosts: [ '127.0.0.1:4173' ],
@@ -148,5 +150,36 @@ describe( 'sites', () => {
 	it( 'refuses a site name it cannot use', async () => {
 		const res = await call( '/api/sites', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { name: 'x' } ) } );
 		expect( res.status ).toBe( 400 );
+	} );
+} );
+
+describe( 'steps 5 and 6', () => {
+	it( 'reports no proposals before Claude sketches one', async () => {
+		const detail = await ( await call( '/api/studio/81734' ) ).json();
+		expect( detail.build ).toEqual( { proposals: [], note: null, applied: false } );
+	} );
+	it( 'serves a sketch from the site theme without the token, sandboxed', async () => {
+		const design = path.join( tmp, 'acme', 'theme', 'docs', 'design' );
+		fs.mkdirSync( design, { recursive: true } );
+		fs.writeFileSync( path.join( design, 'a.css' ), 'body { color: #111; }' );
+		fs.writeFileSync( path.join( design, 'a.html' ), '<title>Proposal A</title><link rel="stylesheet" href="a.css"><h1>Hi</h1>' );
+		const detail = await ( await call( '/api/studio/81734' ) ).json();
+		expect( detail.build.proposals ).toEqual( [ expect.objectContaining( { name: 'a', title: 'Proposal A' } ) ] );
+		const res = await call( '/api/studio/81734/sketch/a', { headers: { 'x-bench-token': '' } } );
+		expect( res.status ).toBe( 200 );
+		expect( res.headers.get( 'content-security-policy' ) ).toMatch( /^sandbox;/ );
+		expect( await res.text() ).toContain( 'body { color: #111; }' );
+		expect( ( await call( '/api/studio/81734/sketch/..%2Fa' ) ).status ).toBe( 403 );
+		expect( ( await call( '/api/studio/81734/sketch/zz' ) ).status ).toBe( 404 );
+	} );
+	it( 'says the site is not running yet, and needs the token for it', async () => {
+		expect( await ( await call( '/api/sites/acme/preview' ) ).json() ).toEqual( { state: 'stopped', url: null, detail: '', log: [] } );
+		expect( ( await call( '/api/sites/acme/preview', { method: 'POST', headers: { 'x-bench-token': '' } } ) ).status ).toBe( 401 );
+		expect( ( await call( '/api/sites/acme/theme.zip', { headers: { 'x-bench-token': '' } } ) ).status ).toBe( 401 );
+	} );
+	it( 'refuses to start a site whose PHP tools are missing', async () => {
+		const res = await call( '/api/sites/acme/preview', { method: 'POST', headers: { origin: ORIGIN } } );
+		expect( res.status ).toBe( 500 );
+		expect( ( await res.json() ).error ).toMatch( /vendor is missing/ );
 	} );
 } );

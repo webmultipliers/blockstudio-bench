@@ -17,6 +17,7 @@ import { preflight } from '../src/server/preflight.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { defaultWorkspace, listSites, moveLooseSites, refreshGuide, Sites, THEME_SOURCE } from '../src/server/sites.js';
 import { Workbench } from '../src/server/workbench.js';
+import { Previews } from '../src/server/preview.js';
 
 const HOST = '127.0.0.1';
 
@@ -92,7 +93,14 @@ for ( const meta of listSites( workspace ) ) {
 	refreshGuide( workspace, meta );
 }
 bench.watch();
-const app = createApp( { bench, bus, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
+const previews = new Previews( { env: process.env, onChange: ( slug, state ) => bus.emit( { type: 'preview', data: { slug, ...state } } ) } );
+for ( const signal of [ 'SIGINT', 'SIGTERM' ] as const ) {
+	process.once( signal, () => {
+		previews.stopAll();
+		process.exit( 0 );
+	} );
+}
+const app = createApp( { bench, bus, previews, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
 
 const server = serve( { fetch: app.fetch, hostname: HOST, port }, ( info ) => {
 	if ( info.address !== HOST ) {

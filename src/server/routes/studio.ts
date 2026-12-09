@@ -13,6 +13,7 @@ import { checkSchemaVersion, ContractError } from '../contract.js';
 import { GuardError, guardedFile } from '../bridge/fs-guard.js';
 import { findSession, type FoundSession } from '../sessions.js';
 import { studioPack } from '../export.js';
+import { buildState, sketchPage, SKETCH } from '../build.js';
 import { InputError } from '../orchestrator.js';
 import { LockedError } from '../bridge/lock.js';
 import { studioCommand } from '../bridge/studio-cli.js';
@@ -161,6 +162,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			target: site ? sitePaths( ctx.bench.workspace, site.slug ).theme : '',
 			site: site ? { slug: site.slug, name: site.name, dir: sitePaths( ctx.bench.workspace, site.slug ).root } : null,
 			title: siteTitle( dir ) || site?.name || '',
+			build: site ? buildState( sitePaths( ctx.bench.workspace, site.slug ).theme, dir ) : null,
 		};
 		return c.json( detail );
 	} );
@@ -189,6 +191,27 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			throw new NotFound( `${ id } has no page` );
 		}
 		return c.body( fs.readFileSync( file ), 200, {
+			'Content-Type': 'text/html; charset=utf-8',
+			'Content-Security-Policy': PREVIEW_CSP,
+			'Cache-Control': 'no-store',
+		} );
+	} );
+
+	// A proposal's sketch from the site's theme, made self-contained and shown like a candidate: sandboxed, no scripts.
+	app.get( '/:seed/sketch/:name', ( c ) => {
+		const found = session( ctx, c );
+		const name = c.req.param( 'name' );
+		if ( ! SKETCH.test( name ) ) {
+			throw new GuardError( 'not a sketch name' );
+		}
+		if ( ! found.summary.site ) {
+			throw new NotFound( 'That run is not in a site Bench made.' );
+		}
+		const html = sketchPage( sitePaths( ctx.bench.workspace, found.summary.site ).theme, name );
+		if ( html === null ) {
+			throw new NotFound( `No sketch ${ name }` );
+		}
+		return c.body( html, 200, {
 			'Content-Type': 'text/html; charset=utf-8',
 			'Content-Security-Policy': PREVIEW_CSP,
 			'Cache-Control': 'no-store',

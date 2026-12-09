@@ -14,7 +14,7 @@ export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; 
 			<button type="button" className="mb-4 text-sm font-medium text-stone-500 hover:text-ink" onClick={ onBack }>
 				← Back to the designs
 			</button>
-			<StepHeader n={ 4 } title="Build it with Claude">
+			<StepHeader n={ 4 } title="Hand it to Claude">
 				<p>You've chosen { chosen.map( nameOf ).join( ' and ' ) }. Claude now turns { chosen.length > 1 ? 'them' : 'it' } into a real WordPress theme, in your editor, where you can watch and steer it.</p>
 			</StepHeader>
 			<ol className="space-y-5">
@@ -29,8 +29,8 @@ export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; 
 					</div>
 				</li>
 				<li>
-					<p className="text-sm font-semibold">3. Look at the two sketches it shows you and say which one</p>
-					<p className="mt-1 text-sm text-stone-600">It applies that one, builds the blocks and runs the theme's checks until they pass. Come back to Bench for the next site.</p>
+					<p className="text-sm font-semibold">3. Come back here for the { chosen.length > 1 ? 'proposals' : 'proposal' }</p>
+					<p className="mt-1 text-sm text-stone-600">Claude writes { chosen.length > 1 ? 'one proposal per design you chose' : 'one proposal from your design' } and sketches it. Bench opens step 5 by itself as soon as the sketch lands, with Claude's questions beside it.</p>
 				</li>
 			</ol>
 		</div>

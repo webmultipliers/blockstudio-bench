@@ -146,6 +146,29 @@ export interface StudioDetail {
 	site: { slug: string; name: string; dir: string } | null;
 	/** The site's name, from the first line of the brief. */
 	title: string;
+	/** Steps 5 and 6: the proposals in the theme, once a design is chosen. Null outside a site. */
+	build: BuildState | null;
+}
+
+/** What Claude made of the chosen design, read from the site's theme and the run. */
+export interface BuildState {
+	/** `docs/design/<name>.html` sketches (each with its `.css`), by name. */
+	proposals: { name: string; title: string; modified: string }[];
+	/** The run's PROPOSALS.md: Claude's note to the owner about them, with its questions. */
+	note: string | null;
+	/** The theme's design.json says a proposal was applied (`status: "set"`). */
+	applied: boolean;
+}
+
+/** The site running locally in WordPress Playground (step 6). */
+export interface PreviewState {
+	state: 'stopped' | 'starting' | 'ready' | 'failed';
+	/** The address of the running site. */
+	url: string | null;
+	/** What the start is doing, or why it stopped. */
+	detail: string;
+	/** The last lines it printed. */
+	log: string[];
 }
 
 /**

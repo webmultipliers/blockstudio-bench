@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ProjectReport, SiteDetail, SiteSummary, StudioDetail } from '../shared/types';
+import type { PreviewState, ProjectReport, SiteDetail, SiteSummary, StudioDetail } from '../shared/types';
 import { SETUP_LIST } from '../shared/types';
 import { ApiError, download, getJson, postJson, token } from './api';
 import { Setup } from './components/Setup';
@@ -10,6 +10,8 @@ import { StepStart } from './pages/StepStart';
 import { ChooseCanvas, ChoosePanel } from './pages/StepChoose';
 import { StepDraw } from './pages/StepDraw';
 import { BuildCanvas, BuildPanel } from './pages/StepBuild';
+import { ReviewCanvas, ReviewPanel } from './pages/StepReview';
+import { TestCanvas, TestPanel } from './pages/StepTest';
 import { STEPS, loadChosen, saveChosen, stepOf, type Step } from './wizard';
 
 /** Where you are lives in the address: #/ (sites), #/acme (a site), #/acme/81734 (a design run). */
@@ -198,6 +200,8 @@ export function App() {
 	const [ chosen, setChosenState ] = useState<string[]>( [] );
 	const [ focus, setFocus ] = useState<string | null>( null );
 	const [ view, setView ] = useState<Step | null>( null );
+	const [ preview, setPreview ] = useState<PreviewState | null>( null );
+	const [ shown, setShown ] = useState<string | null>( null );
 	const { site: slug, seed } = route;
 	const known = useRef<{ slug: string; seeds: Set<number> } | null>( null );
 
@@ -218,6 +222,9 @@ export function App() {
 				( d ) => {
 					setError( null );
 					setDetail( d );
+					if ( d.site ) {
+						getJson<PreviewState>( `/api/sites/${ d.site.slug }/preview` ).then( setPreview, () => undefined );
+					}
 				},
 				( e: ApiError ) => setError( e.contract ? `This run doesn't match what this version of Bench reads: ${ e.message }` : e.message )
 			);
@@ -230,6 +237,8 @@ export function App() {
 		setDetail( null );
 		setFocus( null );
 		setView( null );
+		setShown( null );
+		setPreview( null );
 		setChosenState( seed === null ? [] : loadChosen( seed ) );
 		known.current = null;
 		refresh();
@@ -290,8 +299,11 @@ export function App() {
 	}
 
 	const auto = stepOf( detail, chosen );
-	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself.
-	const step: Step = view === 4 && auto >= 3 && chosen.length ? 4 : view && view <= auto ? view : ( Math.min( auto, 3 ) as Step );
+	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself;
+	// 5 and 6 open as soon as Claude's sketches land and the design is applied.
+	const step: Step = view === 4 && auto >= 3 && chosen.length ? 4 : view && view <= auto ? view : ( ( auto >= 5 ? auto : Math.min( auto, 3 ) ) as Step );
+	const proposals = detail?.build?.proposals ?? [];
+	const proposal = proposals.find( ( p ) => p.name === shown )?.name ?? proposals[ 0 ]?.name ?? 'a';
 	const continueToBuild = async () => {
 		if ( ! detail ) {
 			return;
@@ -337,6 +349,8 @@ export function App() {
 							{ step === 2 && <StepDraw detail={ detail } /> }
 							{ step === 3 && <ChoosePanel detail={ detail } chosen={ chosen } setChosen={ setChosen } focus={ focus } setFocus={ setFocus } onContinue={ () => void continueToBuild() } /> }
 							{ step === 4 && <BuildPanel detail={ detail } chosen={ picked } onBack={ () => setView( 3 ) } /> }
+							{ step === 5 && <ReviewPanel detail={ detail } shown={ proposal } setShown={ setShown } onBack={ () => setView( 4 ) } /> }
+							{ step === 6 && <TestPanel detail={ detail } preview={ preview } onBack={ () => setView( 5 ) } /> }
 						</div>
 					) }
 				</aside>
@@ -345,6 +359,8 @@ export function App() {
 					{ detail && step === 2 && <ChooseCanvas detail={ detail } chosen={ [] } focus={ null } setFocus={ () => undefined } /> }
 					{ detail && step === 3 && <ChooseCanvas detail={ detail } chosen={ chosen } focus={ focus } setFocus={ setFocus } /> }
 					{ detail && step === 4 && <BuildCanvas detail={ detail } chosen={ picked } /> }
+					{ detail && step === 5 && <ReviewCanvas detail={ detail } shown={ proposal } /> }
+					{ detail && step === 6 && <TestCanvas preview={ preview } /> }
 				</main>
 			</div>
 			<Terminal lines={ lines } busy={ false } />
