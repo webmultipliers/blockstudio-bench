@@ -12,6 +12,8 @@ import { checkSchemaVersion, ContractError } from '../contract.js';
 import { GuardError, guardedFile } from '../bridge/fs-guard.js';
 import { findSession, type FoundSession } from '../sessions.js';
 import { studioPack } from '../export.js';
+import { BusyError, InputError, readChat, type RollInput } from '../orchestrator.js';
+import { LockedError } from '../bridge/lock.js';
 
 const SEED = /^\d{1,9}$/;
 const ID = /^(t\d{1,2}|control)$/;
@@ -68,6 +70,19 @@ function filesFor( dir: string, ids: string[] ): CandidateFiles[] {
 	} );
 }
 
+/** The first line of the brief, for the run's name. */
+function siteTitle( dir: string, source: string ): string {
+	if ( source !== 'studio' ) {
+		return '';
+	}
+	try {
+		const first = fs.readFileSync( path.join( dir, 'site.md' ), 'utf8' ).split( '\n' ).find( ( line ) => line.trim() ) ?? '';
+		return first.replace( /^#+\s*/, '' ).trim().slice( 0, 80 );
+	} catch {
+		return '';
+	}
+}
+
 export function studioRoutes( ctx: BenchContext ): Hono {
 	const app = new Hono();
 
@@ -78,10 +93,101 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		if ( error instanceof NotFound ) {
 			return c.json( { error: error.message }, 404 );
 		}
+		if ( error instanceof BusyError || error instanceof LockedError ) {
+			return c.json( { error: error.message }, 409 );
+		}
+		if ( error instanceof InputError || error instanceof SyntaxError ) {
+			return c.json( { error: error.message }, 400 );
+		}
 		if ( error instanceof ContractError ) {
 			return c.json( { error: error.message, contract: true }, 422 );
 		}
 		return c.json( { error: error.message }, 500 );
+	} );
+
+	const body = async ( c: Context ): Promise<Record<string, unknown>> => {
+		const data: unknown = await c.req.json();
+		if ( typeof data !== 'object' || data === null || Array.isArray( data ) ) {
+			throw new InputError( 'Send a JSON object.' );
+		}
+		return data as Record<string, unknown>;
+	};
+	const refineOf = ( v: unknown ) => ( v === undefined ? 1 : Number( v ) );
+	const studioOf = ( found: FoundSession ) => {
+		if ( found.summary.source !== 'studio' ) {
+			throw new InputError( 'That is the record kept in the theme, not a studio folder.' );
+		}
+		return found.summary.dir;
+	};
+	const seedOf = ( v: unknown ): number => {
+		if ( typeof v !== 'number' && typeof v !== 'string' ) {
+			throw new InputError( 'seed is required' );
+		}
+		if ( ! SEED.test( String( v ) ) ) {
+			throw new GuardError( 'seed must be digits' );
+		}
+		return Number( v );
+	};
+
+	app.post( '/roll', async ( c ) => {
+		const b = await body( c );
+		const input: RollInput = {
+			brief: typeof b.brief === 'string' ? b.brief : '',
+			seed: b.seed === undefined || b.seed === '' || b.seed === null ? undefined : seedOf( b.seed ),
+			references: Array.isArray( b.references ) ? ( b.references as RollInput[ 'references' ] ) : [],
+			run: b.run !== false,
+			refine: refineOf( b.refine ),
+		};
+		return c.json( await ctx.orchestrator.roll( input ), 201 );
+	} );
+
+	app.post( '/run', async ( c ) => {
+		const b = await body( c );
+		const seed = seedOf( b.seed );
+		const found = findSession( ctx.scan, seed );
+		if ( ! found ) {
+			throw new NotFound( `No readable studio for seed ${ seed }` );
+		}
+		ctx.orchestrator.run( seed, studioOf( found ), refineOf( b.refine ) );
+		return c.json( { seed, started: true }, 202 );
+	} );
+
+	app.post( '/:seed/retry', async ( c ) => {
+		const found = session( ctx, c );
+		const b = await body( c );
+		const ids = Array.isArray( b.ids ) ? b.ids : [];
+		if ( ! ids.every( ( id ) => typeof id === 'string' && ID.test( id ) ) ) {
+			throw new GuardError( 'ids must be candidate ids' );
+		}
+		ctx.orchestrator.retry( found.record!.seed, studioOf( found ), ids as string[] );
+		return c.json( { seed: found.record!.seed, started: true }, 202 );
+	} );
+
+	app.post( '/:seed/more', async ( c ) => {
+		const found = session( ctx, c );
+		const b = await body( c ).catch( () => ( {} as Record<string, unknown> ) );
+		ctx.orchestrator.more( found.record!.seed, studioOf( found ), refineOf( b.refine ) );
+		return c.json( { seed: found.record!.seed, started: true }, 202 );
+	} );
+
+	app.post( '/:seed/revise', async ( c ) => {
+		const found = session( ctx, c );
+		const b = await body( c );
+		if ( typeof b.id !== 'string' || ! /^t\d{1,2}$/.test( b.id ) ) {
+			throw new GuardError( 'id must be a candidate id (not the control)' );
+		}
+		ctx.orchestrator.revise( found.record!.seed, studioOf( found ), b.id, typeof b.message === 'string' ? b.message : '' );
+		return c.json( { seed: found.record!.seed, started: true }, 202 );
+	} );
+
+	app.post( '/:seed/pick', async ( c ) => {
+		const found = session( ctx, c );
+		const b = await body( c );
+		if ( typeof b.id !== 'string' || ! /^t\d{1,2}$/.test( b.id ) ) {
+			throw new GuardError( 'id must be a candidate id (not the control)' );
+		}
+		await ctx.orchestrator.pick( found.record!.seed, studioOf( found ), b.id );
+		return c.json( { seed: found.record!.seed, picked: b.id } );
 	} );
 
 	app.get( '/:seed', ( c ) => {
@@ -105,6 +211,9 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			files: found.summary.source === 'studio' ? filesFor( dir, found.record!.candidates.map( ( one ) => one.id ) ) : [],
 			verdict,
 			commands: commandsFor( found ),
+			chat: found.summary.source === 'studio' ? readChat( dir ) : {},
+			target: ctx.target,
+			title: siteTitle( dir, found.summary.source ),
 		};
 		return c.json( detail );
 	} );

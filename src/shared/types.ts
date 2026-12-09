@@ -54,6 +54,10 @@ export interface ProjectReport {
 	contract: { commit: string; accepts: string };
 	checks: Check[];
 	ready: boolean;
+	/** The agent CLI chosen at launch, or null when none is usable. */
+	agent: { kind: string; display: string } | null;
+	/** Seeds with a job running in this Bench, and the step. */
+	running: Record<number, string>;
 }
 
 export interface LockState {
@@ -74,6 +78,8 @@ export interface SessionSummary {
 	judged: boolean;
 	picked: string | null;
 	lock: LockState | null;
+	/** The site's name from the brief's first line. */
+	title: string;
 	error?: string;
 }
 
@@ -93,4 +99,10 @@ export interface StudioDetail {
 	verdict: unknown;
 	/** The commands that produced or would continue this run, shown, not run. */
 	commands: { label: string; command: string }[];
+	/** The owner's change requests per design and Claude's replies. */
+	chat: Record<string, { role: 'you' | 'claude'; text: string; at: string }[]>;
+	/** The theme checkout Bench was started on. */
+	target: string;
+	/** The site's name, from the first line of the brief. */
+	title: string;
 }

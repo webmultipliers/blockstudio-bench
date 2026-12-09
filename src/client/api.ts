@@ -32,3 +32,12 @@ export async function download( url: string, name: string ): Promise<void> {
 export const imageUrl = ( seed: number, rel: string ) => `/api/studio/${ seed }/images/${ rel.split( '/' ).map( encodeURIComponent ).join( '/' ) }`;
 export const previewUrl = ( seed: number, id: string, dark = false ) => `/api/studio/${ seed }/preview/${ id }${ dark ? '?dark=1' : '' }`;
 export const eventsUrl = () => `/api/events?token=${ encodeURIComponent( token ) }`;
+
+export async function postJson<T,>( url: string, body: unknown ): Promise<T> {
+	const res = await fetch( url, { method: 'POST', headers: { 'X-Bench-Token': token, 'Content-Type': 'application/json' }, body: JSON.stringify( body ) } );
+	const data = ( await res.json().catch( () => ( {} ) ) ) as T & { error?: string; contract?: boolean };
+	if ( ! res.ok ) {
+		throw new ApiError( data.error ?? res.statusText, res.status, Boolean( data.contract ) );
+	}
+	return data;
+}

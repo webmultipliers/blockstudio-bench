@@ -137,3 +137,14 @@ Bench follows the theme. Each gap, and what would close it:
 | `isolation: 'process' \| 'api'` | `'process' \| 'prompt-only'` | `prompt-only` shows the "Non-isolated fallback run" warning |
 | `studio.lock` | not written by the theme | Bench-owned; reported when present (Milestone 2 writes it) |
 | `composer design -- --answers=... --apply` copies `studio.json` | `--pick` copies it; `--answers` carries the roll | read-only in Milestone 1 |
+
+## What Bench adds to a studio folder
+
+Bench writes nothing into the theme. Into a studio folder it adds only these:
+
+- `studio.lock` (`{ pid, startedAt }`), held while it runs something there and removed afterwards.
+- `bench-chat.json`, holding the owner's change requests for each design and the agent's replies.
+- `<id>/thumb.failed.html`, the previous drawing of a design that was redrawn by "Redraw the ones that failed".
+- `critic/verdict.rejected.json`, a verdict that failed the shape check twice, kept for reading. Render never merges it.
+
+Agent processes are started in `<studio>/<id>/` with the first line of the prompt only. `PROMPT.md` or `REFINE.md`, which the theme wrote, says everything else. An owner's change request is appended to that line between `<<<` and `>>>`.
