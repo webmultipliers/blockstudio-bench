@@ -1,19 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { eventsUrl } from './api';
 
-export interface StepEvent {
-	seed: number;
-	step: string;
-	command?: string;
-}
-
 /**
- * The server's event stream: log lines for the terminal, the step each
- * seed is on, and a nudge to reload when a job starts, ends or writes.
+ * The server's event stream: log lines for the terminal, and a nudge to
+ * reload when a site's setup moves or a run's folder changes.
  */
 export function useBenchEvents( onChange: ( seed: number | null ) => void ) {
 	const [ lines, setLines ] = useState<string[]>( [] );
-	const [ steps, setSteps ] = useState<Record<number, StepEvent>>( {} );
 	const changed = useRef( onChange );
 	changed.current = onChange;
 	useEffect( () => {
@@ -28,21 +21,6 @@ export function useBenchEvents( onChange: ( seed: number | null ) => void ) {
 			const time = new Date().toLocaleTimeString();
 			if ( parsed.type === 'log' ) {
 				setLines( ( all ) => [ ...all.slice( -999 ), `${ time } ${ String( parsed.data ) }` ] );
-			} else if ( parsed.type === 'step' ) {
-				const step = parsed.data as StepEvent;
-				setSteps( ( all ) => ( { ...all, [ step.seed ]: step } ) );
-				setLines( ( all ) => [ ...all.slice( -999 ), `${ time } [${ step.seed }] ▸ ${ step.step }${ step.command ? `: ${ step.command }` : '' }` ] );
-				changed.current( step.seed );
-			} else if ( parsed.type === 'job' ) {
-				const job = parsed.data as { seed: number; running: boolean };
-				if ( ! job.running ) {
-					setSteps( ( all ) => {
-						const next = { ...all };
-						delete next[ job.seed ];
-						return next;
-					} );
-				}
-				changed.current( job.seed );
 			} else if ( parsed.type === 'site' ) {
 				changed.current( null );
 			} else if ( parsed.type === 'sessions' ) {
@@ -51,5 +29,5 @@ export function useBenchEvents( onChange: ( seed: number | null ) => void ) {
 		};
 		return () => source.close();
 	}, [] );
-	return { lines, steps };
+	return { lines };
 }

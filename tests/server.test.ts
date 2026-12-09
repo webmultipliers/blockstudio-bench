@@ -33,9 +33,8 @@ beforeAll( () => {
 	const bus = new EventBus( makeRedactor( {}, [ TOKEN ] ) );
 	const sites = new Sites( { workspace: tmp, source: 'nowhere', env: {}, onStep: () => undefined, onLine: () => undefined } );
 	ctx = {
-		bench: new Workbench( { sites, agent: null, bus, env: {} } ),
+		bench: new Workbench( { sites, bus, env: {} } ),
 		bus,
-		agent: null,
 		token: TOKEN,
 		origin: ORIGIN,
 		hosts: [ '127.0.0.1:4173' ],
@@ -50,26 +49,26 @@ const call = ( url: string, init: RequestInit & { headers?: Record<string, strin
 
 describe( 'the door', () => {
 	it( 'refuses an unknown Host (DNS rebinding)', async () => {
-		expect( ( await call( '/api/studio/sessions', { headers: { host: 'evil.test:4173' } } ) ).status ).toBe( 403 );
+		expect( ( await call( '/api/sites', { headers: { host: 'evil.test:4173' } } ) ).status ).toBe( 403 );
 	} );
 	it( 'refuses a request without the token', async () => {
-		expect( ( await call( '/api/studio/sessions', { headers: { 'x-bench-token': '' } } ) ).status ).toBe( 401 );
+		expect( ( await call( '/api/sites', { headers: { 'x-bench-token': '' } } ) ).status ).toBe( 401 );
 	} );
 	it( 'refuses another origin even with the token', async () => {
-		expect( ( await call( '/api/studio/sessions', { method: 'POST', headers: { origin: 'http://localhost:3000' } } ) ).status ).toBe( 403 );
+		expect( ( await call( '/api/sites', { method: 'POST', headers: { origin: 'http://localhost:3000' } } ) ).status ).toBe( 403 );
 	} );
 	it( 'refuses a cross-site fetch', async () => {
-		expect( ( await call( '/api/studio/sessions', { headers: { 'sec-fetch-site': 'cross-site' } } ) ).status ).toBe( 403 );
+		expect( ( await call( '/api/sites', { headers: { 'sec-fetch-site': 'cross-site' } } ) ).status ).toBe( 403 );
 	} );
 	it( 'refuses a POST without the token', async () => {
-		expect( ( await call( '/api/studio/roll', { method: 'POST', headers: { 'x-bench-token': 'nope', origin: ORIGIN } } ) ).status ).toBe( 401 );
+		expect( ( await call( '/api/studio/81734/pick', { method: 'POST', headers: { 'x-bench-token': 'nope', origin: ORIGIN } } ) ).status ).toBe( 401 );
 	} );
 } );
 
 describe( 'reading a studio', () => {
-	it( 'lists the fixture run', async () => {
-		const list = await ( await call( '/api/studio/sessions' ) ).json();
-		expect( list ).toEqual( [ expect.objectContaining( { seed: 81734, isolation: 'prompt-only', candidates: 5, measured: true, judged: true, picked: null, source: 'studio' } ) ] );
+	it( 'lists the fixture run under its site', async () => {
+		const site = await ( await call( '/api/sites/acme' ) ).json();
+		expect( site.sessions ).toEqual( [ expect.objectContaining( { seed: 81734, isolation: 'prompt-only', candidates: 5, measured: true, judged: true, picked: null, source: 'studio' } ) ] );
 	} );
 	it( 'returns the record, files and verdict', async () => {
 		const detail = await ( await call( '/api/studio/81734' ) ).json();
@@ -120,14 +119,11 @@ describe( 'pictures and pages', () => {
 } );
 
 describe( 'actions', () => {
-	it( 'rejects a roll with no brief before running anything', async () => {
-		const res = await call( '/api/studio/roll', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { brief: 'short' } ) } );
-		expect( res.status ).toBe( 400 );
-	} );
-	it( 'rejects a retry of a candidate that passed', async () => {
-		const res = await call( '/api/studio/81734/retry', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { ids: [ 't1' ] } ) } );
-		expect( res.status ).toBe( 400 );
-		expect( ( await res.json() ).error ).toMatch( /t3, t4/ );
+	it( 'starts no agent: the runner\'s old routes are gone', async () => {
+		for ( const p of [ '/api/studio/roll', '/api/studio/run', '/api/studio/81734/retry', '/api/studio/81734/more', '/api/studio/81734/revise', '/api/open-editor' ] ) {
+			const res = await call( p, { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: '{}' } );
+			expect( res.status, p ).toBe( 404 );
+		}
 	} );
 	it( 'refuses picking the control', async () => {
 		const res = await call( '/api/studio/81734/pick', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { id: 'control' } ) } );
@@ -148,12 +144,6 @@ describe( 'sites', () => {
 		const detail = await ( await call( '/api/studio/81734' ) ).json();
 		expect( detail.site ).toEqual( expect.objectContaining( { slug: 'acme', name: 'Acme' } ) );
 		expect( detail.target ).toMatch( /acme[\\/]theme$/ );
-	} );
-	it( 'wants a site for a new run, and a site that exists', async () => {
-		const post = ( body: unknown ) => call( '/api/studio/roll', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( body ) } );
-		expect( ( await post( { brief: 'Acme makes anvils for roadrunners.' } ) ).status ).toBe( 400 );
-		expect( ( await post( { site: 'nope', brief: 'Acme makes anvils for roadrunners.' } ) ).status ).toBe( 400 );
-		expect( ( await post( { site: 'acme', seed: 81734, brief: 'Acme makes anvils for roadrunners.' } ) ).status ).toBe( 409 );
 	} );
 	it( 'refuses a site name it cannot use', async () => {
 		const res = await call( '/api/sites', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { name: 'x' } ) } );

@@ -1,6 +1,6 @@
 /**
  * Finding studio runs on disk. Bench has no database: a run is a folder
- * `studio roll` (or, before Bench 0.5, the theme's `composer design -- --roll`) wrote, holding studio.json. Folders are found
+ * `studio roll` (or, before theme 0.14, the theme's own studio) wrote, holding studio.json. Folders are found
  * by name (`design-studio-<seed>`, what the theme writes, and
  * `studio-<seed>`, what the Bench spec named) in each site's designs/
  * folder, plus the run each site's theme kept in docs/design/studio.json
