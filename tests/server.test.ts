@@ -156,7 +156,7 @@ describe( 'sites', () => {
 describe( 'steps 5 and 6', () => {
 	it( 'reports no proposal before a pick and a sketch', async () => {
 		const detail = await ( await call( '/api/studio/81734' ) ).json();
-		expect( detail.build ).toEqual( { proposal: null, note: null, applied: false } );
+		expect( detail.build ).toEqual( { proposal: null, note: null, applied: false, ready: null } );
 		expect( ( await call( '/api/studio/81734/sketch/t1' ) ).status ).toBe( 404 );
 	} );
 	it( 'serves the picked design\'s sketch without the token, sandboxed, and no other', async () => {
@@ -187,9 +187,9 @@ describe( 'steps 5 and 6', () => {
 		expect( ( await call( '/api/sites/acme/preview', { method: 'POST', headers: { 'x-bench-token': '' } } ) ).status ).toBe( 401 );
 		expect( ( await call( '/api/sites/acme/theme.zip', { headers: { 'x-bench-token': '' } } ) ).status ).toBe( 401 );
 	} );
-	it( 'refuses to start a site whose PHP tools are missing', async () => {
+	it( 'refuses to set up or download a site before its design is applied', async () => {
 		const res = await call( '/api/sites/acme/preview', { method: 'POST', headers: { origin: ORIGIN } } );
-		expect( res.status ).toBe( 500 );
-		expect( ( await res.json() ).error ).toMatch( /vendor is missing/ );
+		expect( res.status ).toBe( 409 );
+		expect( ( await call( '/api/sites/acme/theme.zip' ) ).status ).toBe( 409 );
 	} );
 } );

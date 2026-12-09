@@ -13,7 +13,7 @@ import { checkSchemaVersion, ContractError } from '../contract.js';
 import { GuardError, guardedFile } from '../bridge/fs-guard.js';
 import { findSession, type FoundSession } from '../sessions.js';
 import { studioPack } from '../export.js';
-import { buildState, sketchPage, SKETCH } from '../build.js';
+import { buildState, readiness, sketchPage, SKETCH } from '../build.js';
 import { InputError } from '../orchestrator.js';
 import { LockedError } from '../bridge/lock.js';
 import { studioCommand } from '../bridge/studio-cli.js';
@@ -139,7 +139,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		return c.json( { seed: found.record!.seed, picked: b.id } );
 	} );
 
-	app.get( '/:seed', ( c ) => {
+	app.get( '/:seed', async ( c ) => {
 		const found = session( ctx, c );
 		const dir = found.summary.dir;
 		const site = found.summary.site ? readSite( ctx.bench.workspace, found.summary.site ) : null;
@@ -164,6 +164,9 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			title: siteTitle( dir ) || site?.name || '',
 			build: site ? buildState( sitePaths( ctx.bench.workspace, site.slug ).theme, dir, found.record!.picked ) : null,
 		};
+		if ( detail.build?.applied && site ) {
+			detail.build.ready = await readiness( detail.target, process.env );
+		}
 		return c.json( detail );
 	} );
 

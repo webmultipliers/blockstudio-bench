@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { BuildState } from '../shared/types.js';
 import { guardedFile } from './bridge/fs-guard.js';
+import { runProcess } from './bridge/proc.js';
 
 export const SKETCH = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const NOTE_MAX = 64 * 1024;
@@ -67,7 +68,7 @@ export function buildState( theme: string, run: string, picked: string | null ):
 		// unreadable: not applied as far as Bench can tell
 	}
 	const note = readSmall( safeGuarded( run, 'PROPOSAL.md' ), NOTE_MAX );
-	return { proposal, note, applied };
+	return { proposal, note, applied, ready: null };
 }
 
 function decode( text: string ): string {
@@ -136,4 +137,62 @@ export function sketchPage( theme: string, name: string ): string | null {
 		return url ? `${ lead }${ q }${ url }${ q }` : whole;
 	} );
 	return out;
+}
+
+/** What is on disk in the theme (names, sizes, times), leaving out what Composer and npm installed. */
+function themeFingerprint( theme: string ): string {
+	const parts: string[] = [];
+	const walk = ( dir: string ) => {
+		let entries: fs.Dirent[] = [];
+		try {
+			entries = fs.readdirSync( dir, { withFileTypes: true } );
+		} catch {
+			return;
+		}
+		for ( const entry of entries ) {
+			if ( [ 'vendor', 'node_modules', '.git' ].includes( entry.name ) ) {
+				continue;
+			}
+			const file = path.join( dir, entry.name );
+			if ( entry.isDirectory() ) {
+				walk( file );
+			} else if ( entry.isFile() ) {
+				const stat = fs.statSync( file );
+				parts.push( `${ file }:${ stat.size }:${ stat.mtimeMs }` );
+			}
+		}
+	};
+	walk( theme );
+	return parts.join( '\n' );
+}
+
+const checked = new Map<string, { fingerprint: string; result: Readiness }>();
+
+export interface Readiness {
+	passed: boolean;
+	/** What the theme's check still finds, one line each, as it printed them. */
+	problems: string[];
+}
+
+/**
+ * Whether the site is built: the theme's own `php scripts/check.php` (no
+ * WordPress, a second or two) passes. While Claude is still building, it
+ * lists what is left. Run again only when a file in the theme changed.
+ */
+export async function readiness( theme: string, env: NodeJS.ProcessEnv ): Promise<Readiness> {
+	const fingerprint = themeFingerprint( theme );
+	const cached = checked.get( theme );
+	if ( cached && cached.fingerprint === fingerprint ) {
+		return cached.result;
+	}
+	const r = await runProcess( 'php', [ 'scripts/check.php' ], { cwd: theme, env, timeoutMs: 60_000 } );
+	const problems = r.ok
+		? []
+		: ( r.stderr || r.stdout || r.error || 'The theme check could not run.' )
+				.split( '\n' )
+				.map( ( line ) => line.trim() )
+				.filter( ( line ) => line && ! /^\d+ problem\(s\)\.$/.test( line ) );
+	const result = { passed: r.ok, problems: r.ok ? [] : problems.length ? problems : [ 'The theme check failed without saying why.' ] };
+	checked.set( theme, { fingerprint, result } );
+	return result;
 }

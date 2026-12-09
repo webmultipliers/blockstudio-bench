@@ -58,13 +58,22 @@ while making a site:
 | `php scripts/new-project.php --name --slug --ns` | Makes the clone the site's own theme. `--ns` is never `starter`, the theme's placeholder namespace. |
 | `composer update --lock --no-interaction --no-ansi --no-progress` | Installs the theme's PHP tools for the agent that builds it. |
 
+Whenever a site's run is opened after its design is applied (`design.json` `status: "set"`), and again whenever a file in `theme/` changes:
+
+| Command | Why |
+| --- | --- |
+| `php scripts/check.php`, in `theme/` | Readiness. Step 6's buttons (Cove and the zip) stay off until it exits 0; its stderr lines are shown as what is still to do. The server refuses those routes with 409 too. |
+
 And on the owner's request in step 6 (never on its own):
 
 | Command | Why |
 | --- | --- |
 | `git ls-files -z --cached --others --exclude-standard` and `git check-attr -z --stdin export-ignore`, in `theme/` | The files a theme zip takes: what `git archive` would (the theme's release does), from the working folder, minus `export-ignore` paths and folders. |
 | `composer install --no-dev --optimize-autoloader ...`, in a temporary copy | Blockstudio in the zip's `vendor/`, as the release does. The theme folder is only read. |
-| WordPress Playground (`@wp-playground/cli server`, with this Node), the theme mounted at `wp-content/themes/<slug>` | Step 6's local site. Its blueprint activates the theme, sets `blogname` from `scripts/deploy.json` `site_title` when there is one, and runs `wp bs pages sync --format=json`, the two things the theme's `scripts/post-deploy.sh` does that a fresh WordPress needs. |
+| `cove version`, `cove path <slug>`, `cove url <slug>`, `cove add <slug>` (only when Cove has no such site) | Step 6's local site, in Cove (https://cove.run), at `https://<slug>.localhost`. WordPress and its database stay in `~/Cove`; Bench links `<cove path>/wp-content/themes/<slug>` to `sites/<slug>/theme`, the only thing it writes there. |
+| `cove wp <slug> theme activate <slug>`, `cove wp <slug> rewrite structure /%postname%/` | What the theme's README asks of a local WordPress. |
+| `bash scripts/post-deploy.sh --path=<cove path>`, in `theme/`, with `WP_CLI="cove wp <slug>"` | The theme's own deploy: the site title from `scripts/deploy.json`, then the pages. Run again by **Update pages**. |
+| `cove login <slug> --plain` | A one-time sign-in link for WordPress admin. |
 
 **Files Bench reads**:
 
