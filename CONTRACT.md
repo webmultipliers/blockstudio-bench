@@ -238,7 +238,7 @@ from that time still open. Each gap:
 
 ## Site folders
 
-Bench makes each site at `<workspace>/<slug>/` from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>`, the clone's `.git` removed, then `php scripts/new-project.php --name --slug --ns`, `composer update --lock` and a fresh `git init` and commit. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, outside the theme as the theme requires.
+Bench makes each site at `<workspace>/<slug>/` (the workspace is `sites/` beside the Bench checkout unless `--workspace` names another; since 0.8, sites an older Bench made beside the checkout are moved in when Bench starts) from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>`, the clone's `.git` removed, then `php scripts/new-project.php --name --slug --ns`, `composer update --lock` and a fresh `git init` and commit. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, outside the theme as the theme requires.
 
 ## What Bench adds to a studio folder
 
