@@ -100,7 +100,7 @@ export class Workbench {
 		for ( const site of this.scan().sites ) {
 			parts.push( site.slug );
 			walk( site.designs, 0 );
-			// The proposals' sketches and the applied design, for steps 5 and 6.
+			// The proposal's sketch and the applied design, for steps 5 and 6.
 			if ( ! site.theme ) {
 				continue;
 			}

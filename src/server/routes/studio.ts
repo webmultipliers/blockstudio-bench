@@ -162,7 +162,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			target: site ? sitePaths( ctx.bench.workspace, site.slug ).theme : '',
 			site: site ? { slug: site.slug, name: site.name, dir: sitePaths( ctx.bench.workspace, site.slug ).root } : null,
 			title: siteTitle( dir ) || site?.name || '',
-			build: site ? buildState( sitePaths( ctx.bench.workspace, site.slug ).theme, dir ) : null,
+			build: site ? buildState( sitePaths( ctx.bench.workspace, site.slug ).theme, dir, found.record!.picked ) : null,
 		};
 		return c.json( detail );
 	} );
@@ -203,6 +203,10 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		const name = c.req.param( 'name' );
 		if ( ! SKETCH.test( name ) ) {
 			throw new GuardError( 'not a sketch name' );
+		}
+		// Only the proposal for the design the owner picked.
+		if ( name !== found.record!.picked ) {
+			throw new NotFound( `No sketch ${ name } for this run's pick` );
 		}
 		if ( ! found.summary.site ) {
 			throw new NotFound( 'That run is not in a site Bench made.' );

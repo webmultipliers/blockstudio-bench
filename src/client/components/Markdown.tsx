@@ -1,5 +1,5 @@
 /**
- * The little Markdown Claude writes in PROPOSALS.md: headings, lists,
+ * The little Markdown Claude writes in PROPOSAL.md: headings, lists,
  * paragraphs, **bold**, *italic* and `code`. Rendered as React elements,
  * never as HTML, so nothing in the file can run or style the page.
  */

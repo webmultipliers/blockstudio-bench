@@ -1,9 +1,9 @@
 /**
- * Steps 5 and 6, what Bench reads once a design is chosen: the proposals
- * Claude sketched in the theme (`docs/design/<name>.html` and `.css`, what
- * the theme's `composer design -- --sketch` writes), the note Claude
- * leaves in the run for the owner (`PROPOSALS.md`), and whether a proposal
- * has been applied (`design.json` `status: "set"`). All read-only;
+ * Steps 5 and 6, what Bench reads once a design is chosen: the proposal
+ * Claude sketched in the theme from it (`docs/design/<id>.html` and `.css`,
+ * what the theme's `composer design -- --sketch=<id>` writes), the note
+ * Claude leaves in the run for the owner (`PROPOSAL.md`), and whether the
+ * proposal has been applied (`design.json` `status: "set"`). All read-only;
  * CONTRACT.md lists each file.
  */
 import fs from 'node:fs';
@@ -44,28 +44,20 @@ function safeGuarded( root: string, rel: string ): string | null {
 	}
 }
 
-/** The proposals in the theme, the owner's note in the run, and whether one is applied. */
-export function buildState( theme: string, run: string ): BuildState {
-	const proposals: BuildState[ 'proposals' ] = [];
-	const dir = path.join( theme, 'docs', 'design' );
-	let names: string[] = [];
-	try {
-		names = fs.readdirSync( dir ).sort();
-	} catch {
-		// no proposals yet
-	}
-	for ( const file of names ) {
-		const name = file.replace( /\.html$/, '' );
-		if ( ! file.endsWith( '.html' ) || ! SKETCH.test( name ) || ! names.includes( `${ name }.css` ) ) {
-			continue;
+/**
+ * The proposal for the design the owner picked (its sketch is named after
+ * it: `t3` → `docs/design/t3.html`), Claude's note in the run, and whether
+ * it is applied. Other sketches in the theme are not Bench's to show.
+ */
+export function buildState( theme: string, run: string, picked: string | null ): BuildState {
+	let proposal: BuildState[ 'proposal' ] = null;
+	if ( picked && SKETCH.test( picked ) && safeGuarded( theme, `docs/design/${ picked }.css` ) ) {
+		const html = safeGuarded( theme, `docs/design/${ picked }.html` );
+		const text = readSmall( html, ASSET_MAX );
+		if ( html && text !== null ) {
+			const title = decode( ( /<title>([^<]*)<\/title>/i.exec( text )?.[ 1 ] ?? '' ).trim() );
+			proposal = { name: picked, title: title || 'The proposal', modified: fs.statSync( html ).mtime.toISOString() };
 		}
-		const html = safeGuarded( theme, `docs/design/${ file }` );
-		if ( ! html ) {
-			continue;
-		}
-		const text = readSmall( html, ASSET_MAX ) ?? '';
-		const title = ( /<title>([^<]*)<\/title>/i.exec( text )?.[ 1 ] ?? '' ).trim();
-		proposals.push( { name, title: decode( title ) || `Proposal ${ name.toUpperCase() }`, modified: fs.statSync( html ).mtime.toISOString() } );
 	}
 	let applied = false;
 	try {
@@ -74,8 +66,8 @@ export function buildState( theme: string, run: string ): BuildState {
 	} catch {
 		// unreadable: not applied as far as Bench can tell
 	}
-	const note = readSmall( safeGuarded( run, 'PROPOSALS.md' ), NOTE_MAX );
-	return { proposals, note, applied };
+	const note = readSmall( safeGuarded( run, 'PROPOSAL.md' ), NOTE_MAX );
+	return { proposal, note, applied };
 }
 
 function decode( text: string ): string {

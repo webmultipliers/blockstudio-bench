@@ -7,7 +7,7 @@ import { buildPrompt } from '../prompts';
 export { buildPrompt };
 import { nameOf } from './StepChoose';
 
-export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; chosen: string[]; onBack: () => void } ) {
+export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; chosen: string; onBack: () => void } ) {
 	const prompt = buildPrompt( detail, chosen );
 	return (
 		<div>
@@ -15,7 +15,7 @@ export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; 
 				← Back to the designs
 			</button>
 			<StepHeader n={ 4 } title="Hand it to Claude">
-				<p>You've chosen { chosen.map( nameOf ).join( ' and ' ) }. Claude now turns { chosen.length > 1 ? 'them' : 'it' } into a real WordPress theme, in your editor, where you can watch and steer it.</p>
+				<p>You've chosen { nameOf( chosen ) }. Claude now turns it into a real WordPress theme, in your editor, where you can watch and steer it.</p>
 			</StepHeader>
 			<ol className="space-y-5">
 				<li>
@@ -29,30 +29,26 @@ export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; 
 					</div>
 				</li>
 				<li>
-					<p className="text-sm font-semibold">3. Come back here for the { chosen.length > 1 ? 'proposals' : 'proposal' }</p>
-					<p className="mt-1 text-sm text-stone-600">Claude writes { chosen.length > 1 ? 'one proposal per design you chose' : 'one proposal from your design' } and sketches it. Bench opens step 5 by itself as soon as the sketch lands, with Claude's questions beside it.</p>
+					<p className="text-sm font-semibold">3. Come back here for the proposal</p>
+					<p className="mt-1 text-sm text-stone-600">Claude writes one proposal from your design and sketches it. Bench opens step 5 by itself as soon as the sketch lands, with Claude's questions beside it.</p>
 				</li>
 			</ol>
 		</div>
 	);
 }
 
-export function BuildCanvas( { detail, chosen }: { detail: StudioDetail; chosen: string[] } ) {
+export function BuildCanvas( { detail, chosen }: { detail: StudioDetail; chosen: string } ) {
 	const [ device, setDevice ] = useState<Device>( 'desktop' );
 	return (
 		<div className="flex h-full flex-col gap-4">
 			<div className="flex justify-center">
 				<DeviceToggle device={ device } onChange={ setDevice } />
 			</div>
-			<div className={ `grid min-h-0 flex-1 gap-5 ${ chosen.length > 1 && device === 'desktop' ? 'xl:grid-cols-2' : '' }` }>
-				{ chosen.map( ( id ) => (
-					<div key={ id } className="flex min-h-[420px] flex-col gap-2">
-						<p className="text-sm font-semibold">{ nameOf( id ) }</p>
-						<div className="min-h-0 flex-1">
-							<DesignPreview seed={ detail.record.seed } id={ id } device={ device } version={ detail.summary.modified } />
-						</div>
-					</div>
-				) ) }
+			<div className="flex min-h-[420px] flex-1 flex-col gap-2">
+				<p className="text-sm font-semibold">{ nameOf( chosen ) }</p>
+				<div className="min-h-0 flex-1">
+					<DesignPreview seed={ detail.record.seed } id={ chosen } device={ device } version={ detail.summary.modified } />
+				</div>
 			</div>
 		</div>
 	);

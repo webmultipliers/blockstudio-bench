@@ -36,8 +36,8 @@ export function statusOf( c: Candidate, criticPicks: string[] ): { text: string;
 
 interface Props {
 	detail: StudioDetail;
-	chosen: string[];
-	setChosen: ( ids: string[] ) => void;
+	chosen: string | null;
+	setChosen: ( id: string | null ) => void;
 	focus: string | null;
 	setFocus: ( id: string | null ) => void;
 	onContinue: () => void;
@@ -52,7 +52,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 	const [ extra, setExtra ] = useState<'redraw' | 'more' | null>( null );
 	const [ error, setError ] = useState<string | null>( null );
 	const failed = record.candidates.filter( ( c ) => ! c.control && c.measured && c.measured.result !== 'pass' );
-	const toggle = ( id: string ) => setChosen( chosen.includes( id ) ? chosen.filter( ( x ) => x !== id ) : [ ...chosen, id ].slice( -2 ) );
+	const toggle = ( id: string ) => setChosen( chosen === id ? null : id );
 
 	const c = focus ? record.candidates.find( ( x ) => x.id === focus ) : null;
 	if ( c ) {
@@ -106,8 +106,8 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 				{ error && <p role="alert" className="mt-2 text-sm text-rose-800">{ error }</p> }
 				<div className="mt-6 border-t border-black/5 pt-4">
 					{ usable ? (
-						<Button tone={ chosen.includes( c.id ) ? 'secondary' : 'primary' } className="w-full" onClick={ () => toggle( c.id ) }>
-							{ chosen.includes( c.id ) ? '✓ Chosen (click to undo)' : 'Choose this direction' }
+						<Button tone={ chosen === c.id ? 'secondary' : 'primary' } className="w-full" onClick={ () => toggle( c.id ) }>
+							{ chosen === c.id ? '✓ Chosen (click to undo)' : 'Choose this direction' }
 						</Button>
 					) : (
 						! c.control && <p className="text-sm text-stone-500">Ask Claude for a change above, or redraw it from the list, before choosing it.</p>
@@ -120,7 +120,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 	return (
 		<div className="flex h-full flex-col">
 			<StepHeader n={ 3 } title="Choose a direction">
-				<p>Click a design to see it full size, on desktop and phone, and to ask for changes. Choose one or two to build. The critic's picks are marked ★: the strongest designs that differ most from each other.</p>
+				<p>Click a design to see it full size, on desktop and phone, and to ask for changes. Choose the one to build. The critic's picks are marked ★: the strongest designs that differ most from each other.</p>
 			</StepHeader>
 			{ record.critic?.apart && <p className="-mt-2 mb-4 rounded-lg bg-accent-soft p-3 text-sm text-indigo-950">{ record.critic.apart }</p> }
 			<div className="space-y-2">
@@ -146,8 +146,8 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 			</div>
 			{ error && <p role="alert" className="mt-2 text-sm text-rose-800">{ error }</p> }
 			<div className="mt-auto border-t border-black/5 pt-4">
-				<p className="mb-2 text-sm text-stone-600">{ chosen.length ? `Chosen: ${ chosen.map( nameOf ).join( ' and ' ) }` : 'Nothing chosen yet.' }</p>
-				<Button className="w-full" disabled={ ! chosen.length } onClick={ onContinue }>
+				<p className="mb-2 text-sm text-stone-600">{ chosen ? `Chosen: ${ nameOf( chosen ) }` : 'Nothing chosen yet.' }</p>
+				<Button className="w-full" disabled={ ! chosen } onClick={ onContinue }>
 					Build with Claude →
 				</Button>
 			</div>
@@ -156,7 +156,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 }
 
 /** The right side of step 3: every design as a card, or the open one live. */
-export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: StudioDetail; chosen: string[]; focus: string | null; setFocus: ( id: string | null ) => void } ) {
+export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: StudioDetail; chosen: string | null; focus: string | null; setFocus: ( id: string | null ) => void } ) {
 	const { record, files } = detail;
 	const [ device, setDevice ] = useState<Device>( 'desktop' );
 	const picks = record.critic?.picked ?? [];
@@ -180,14 +180,14 @@ export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: Stu
 				const shot = files.find( ( f ) => f.id === c.id )?.images.desktop;
 				const st = statusOf( c, picks );
 				return (
-					<button key={ c.id } type="button" onClick={ () => setFocus( c.id ) } className={ `group overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ chosen.includes( c.id ) ? 'ring-2 ring-accent' : 'ring-black/5' } ${ c.control ? 'opacity-80' : '' }` }>
+					<button key={ c.id } type="button" onClick={ () => setFocus( c.id ) } className={ `group overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ chosen === c.id ? 'ring-2 ring-accent' : 'ring-black/5' } ${ c.control ? 'opacity-80' : '' }` }>
 						<div className="aspect-[16/10] overflow-hidden bg-paper">
 							{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : files.find( ( f ) => f.id === c.id )?.thumb ? 'Drawn, screenshot coming…' : 'Waiting for Claude…' }</div> }
 						</div>
 						<div className="flex items-center justify-between gap-2 px-4 py-3">
 							<span className="font-semibold">
 								{ nameOf( c.id ) }
-								{ chosen.includes( c.id ) && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs text-white">Chosen</span> }
+								{ chosen === c.id && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs text-white">Chosen</span> }
 							</span>
 							<span className={ `text-xs font-medium ${ st.tone }` }>{ st.text }</span>
 						</div>

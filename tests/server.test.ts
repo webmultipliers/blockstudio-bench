@@ -154,23 +154,33 @@ describe( 'sites', () => {
 } );
 
 describe( 'steps 5 and 6', () => {
-	it( 'reports no proposals before Claude sketches one', async () => {
+	it( 'reports no proposal before a pick and a sketch', async () => {
 		const detail = await ( await call( '/api/studio/81734' ) ).json();
-		expect( detail.build ).toEqual( { proposals: [], note: null, applied: false } );
+		expect( detail.build ).toEqual( { proposal: null, note: null, applied: false } );
+		expect( ( await call( '/api/studio/81734/sketch/t1' ) ).status ).toBe( 404 );
 	} );
-	it( 'serves a sketch from the site theme without the token, sandboxed', async () => {
+	it( 'serves the picked design\'s sketch without the token, sandboxed, and no other', async () => {
 		const design = path.join( tmp, 'acme', 'theme', 'docs', 'design' );
 		fs.mkdirSync( design, { recursive: true } );
-		fs.writeFileSync( path.join( design, 'a.css' ), 'body { color: #111; }' );
-		fs.writeFileSync( path.join( design, 'a.html' ), '<title>Proposal A</title><link rel="stylesheet" href="a.css"><h1>Hi</h1>' );
-		const detail = await ( await call( '/api/studio/81734' ) ).json();
-		expect( detail.build.proposals ).toEqual( [ expect.objectContaining( { name: 'a', title: 'Proposal A' } ) ] );
-		const res = await call( '/api/studio/81734/sketch/a', { headers: { 'x-bench-token': '' } } );
-		expect( res.status ).toBe( 200 );
-		expect( res.headers.get( 'content-security-policy' ) ).toMatch( /^sandbox;/ );
-		expect( await res.text() ).toContain( 'body { color: #111; }' );
-		expect( ( await call( '/api/studio/81734/sketch/..%2Fa' ) ).status ).toBe( 403 );
-		expect( ( await call( '/api/studio/81734/sketch/zz' ) ).status ).toBe( 404 );
+		fs.writeFileSync( path.join( design, 't1.css' ), 'body { color: #111; }' );
+		fs.writeFileSync( path.join( design, 't1.html' ), '<title>Proposal</title><link rel="stylesheet" href="t1.css"><h1>Hi</h1>' );
+		fs.writeFileSync( path.join( design, 't2.css' ), '' );
+		fs.writeFileSync( path.join( design, 't2.html' ), '<h1>Other</h1>' );
+		const file = path.join( studioDir, 'studio.json' );
+		const record = JSON.parse( fs.readFileSync( file, 'utf8' ) );
+		fs.writeFileSync( file, JSON.stringify( { ...record, picked: 't1' } ) );
+		try {
+			const detail = await ( await call( '/api/studio/81734' ) ).json();
+			expect( detail.build.proposal ).toEqual( expect.objectContaining( { name: 't1', title: 'Proposal' } ) );
+			const res = await call( '/api/studio/81734/sketch/t1', { headers: { 'x-bench-token': '' } } );
+			expect( res.status ).toBe( 200 );
+			expect( res.headers.get( 'content-security-policy' ) ).toMatch( /^sandbox;/ );
+			expect( await res.text() ).toContain( 'body { color: #111; }' );
+			expect( ( await call( '/api/studio/81734/sketch/t2' ) ).status ).toBe( 404 );
+			expect( ( await call( '/api/studio/81734/sketch/..%2Ft1' ) ).status ).toBe( 403 );
+		} finally {
+			fs.writeFileSync( file, JSON.stringify( record ) );
+		}
 	} );
 	it( 'says the site is not running yet, and needs the token for it', async () => {
 		expect( await ( await call( '/api/sites/acme/preview' ) ).json() ).toEqual( { state: 'stopped', url: null, detail: '', log: [] } );

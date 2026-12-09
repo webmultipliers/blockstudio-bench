@@ -146,15 +146,15 @@ export interface StudioDetail {
 	site: { slug: string; name: string; dir: string } | null;
 	/** The site's name, from the first line of the brief. */
 	title: string;
-	/** Steps 5 and 6: the proposals in the theme, once a design is chosen. Null outside a site. */
+	/** Steps 5 and 6: the proposal in the theme, once a design is picked. Null outside a site. */
 	build: BuildState | null;
 }
 
 /** What Claude made of the chosen design, read from the site's theme and the run. */
 export interface BuildState {
-	/** `docs/design/<name>.html` sketches (each with its `.css`), by name. */
-	proposals: { name: string; title: string; modified: string }[];
-	/** The run's PROPOSALS.md: Claude's note to the owner about them, with its questions. */
+	/** The proposal's sketch, `docs/design/<picked>.html` with its `.css`, named after the design picked. */
+	proposal: { name: string; title: string; modified: string } | null;
+	/** The run's PROPOSAL.md: Claude's note to the owner about it, with its questions. */
 	note: string | null;
 	/** The theme's design.json says a proposal was applied (`status: "set"`). */
 	applied: boolean;
