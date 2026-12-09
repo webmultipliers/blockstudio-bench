@@ -43,6 +43,8 @@ export function useBenchEvents( onChange: ( seed: number | null ) => void ) {
 					} );
 				}
 				changed.current( job.seed );
+			} else if ( parsed.type === 'site' ) {
+				changed.current( null );
 			} else if ( parsed.type === 'sessions' ) {
 				changed.current( ( parsed.data as { seed?: number } ).seed ?? null );
 			}

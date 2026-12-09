@@ -1,0 +1,341 @@
+/**
+ * Sites: Bench makes one folder per site in the workspace (the folder
+ * VS Code has open, where blockstudio-bench was cloned) and pulls the
+ * theme into it. A site folder is:
+ *
+ *   <workspace>/<slug>/
+ *     bench.json   what Bench knows: the name, the theme version, setup state
+ *     theme/       blockstudio-theme at a release tag, made a new project
+ *     designs/     studio folders (the theme refuses one inside itself)
+ *
+ * Setup is a list of steps that each run one command; a failed step can be
+ * run again from where it stopped. Nothing here uses a shell.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { CONTRACT, compareVersions, versionAccepted } from './contract.js';
+import { runProcess, type ProcResult } from './bridge/proc.js';
+import type { SiteSetup, SiteSummary } from '../shared/types.js';
+
+export const THEME_SOURCE = 'https://github.com/webmultipliers/blockstudio-theme.git';
+export const SLUG = /^[a-z][a-z0-9-]{0,39}$/;
+
+export class SiteError extends Error {}
+
+export interface SiteMeta {
+	name: string;
+	slug: string;
+	created: string;
+	themeTag: string | null;
+	setup: SiteSetup;
+}
+
+/** The folder the bench checkout sits in: where VS Code was opened. */
+export function defaultWorkspace(): string {
+	const here = path.dirname( fileURLToPath( import.meta.url ) );
+	let dir = here;
+	while ( dir !== path.dirname( dir ) ) {
+		if ( fs.existsSync( path.join( dir, 'package.json' ) ) && fs.existsSync( path.join( dir, 'CONTRACT.md' ) ) ) {
+			return path.dirname( dir );
+		}
+		dir = path.dirname( dir );
+	}
+	return process.cwd();
+}
+
+export function slugify( name: string ): string {
+	let slug = name
+		.normalize( 'NFKD' )
+		.replace( /[\u0300-\u036f]/g, '' )
+		.toLowerCase()
+		.replace( /[^a-z0-9]+/g, '-' )
+		.replace( /^-+|-+$/g, '' )
+		.slice( 0, 40 )
+		.replace( /-+$/, '' );
+	if ( ! /^[a-z]/.test( slug ) ) {
+		slug = `site-${ slug }`.replace( /-+$/, '' );
+	}
+	return slug;
+}
+
+/** The theme's PHP and block namespace: letters and digits, never `starter`. */
+export function namespaceOf( slug: string ): string {
+	const ns = slug.replace( /[^a-z0-9]/g, '' ).slice( 0, 30 );
+	return ns === 'starter' || ! ns ? 'site' : ns;
+}
+
+export function sitePaths( workspace: string, slug: string ) {
+	if ( ! SLUG.test( slug ) ) {
+		throw new SiteError( 'Not a site name Bench made.' );
+	}
+	const root = path.join( workspace, slug );
+	return { root, meta: path.join( root, 'bench.json' ), theme: path.join( root, 'theme' ), designs: path.join( root, 'designs' ) };
+}
+
+export function readSite( workspace: string, slug: string ): SiteMeta | null {
+	try {
+		const p = sitePaths( workspace, slug );
+		if ( fs.lstatSync( p.root ).isSymbolicLink() ) {
+			return null;
+		}
+		const raw = JSON.parse( fs.readFileSync( p.meta, 'utf8' ) ) as SiteMeta;
+		return raw && raw.slug === slug && typeof raw.name === 'string' ? raw : null;
+	} catch {
+		return null;
+	}
+}
+
+function writeSite( workspace: string, meta: SiteMeta ): void {
+	const p = sitePaths( workspace, meta.slug );
+	fs.writeFileSync( p.meta, `${ JSON.stringify( meta, null, '\t' ) }\n` );
+}
+
+export function listSites( workspace: string ): SiteMeta[] {
+	let names: string[] = [];
+	try {
+		names = fs.readdirSync( workspace );
+	} catch {
+		return [];
+	}
+	return names
+		.filter( ( n ) => SLUG.test( n ) )
+		.map( ( n ) => readSite( workspace, n ) )
+		.filter( ( s ): s is SiteMeta => Boolean( s ) )
+		.sort( ( a, b ) => b.created.localeCompare( a.created ) );
+}
+
+export function summaryOf( workspace: string, meta: SiteMeta, runs: number, running: boolean ): SiteSummary {
+	const p = sitePaths( workspace, meta.slug );
+	return { name: meta.name, slug: meta.slug, dir: p.root, theme: p.theme, designs: p.designs, created: meta.created, themeTag: meta.themeTag, setup: meta.setup, runs, running };
+}
+
+/** The newest release tag of the theme that this Bench reads. */
+export function pickTag( lsRemote: string ): string | null {
+	const tags = [ ...lsRemote.matchAll( /refs\/tags\/v(\d+\.\d+\.\d+)$/gm ) ].map( ( m ) => m[ 1 ]! ).filter( versionAccepted );
+	tags.sort( compareVersions );
+	return tags.length ? `v${ tags[ tags.length - 1 ] }` : null;
+}
+
+/** The lines of a failed command worth showing: not blank, not a usage dump. */
+export function lastWords( output: string ): string {
+	return output
+		.split( '\n' )
+		.map( ( line ) => line.trim() )
+		.filter( ( line ) => line && line.length < 300 && ! /^[\w:-]+ \[--/.test( line ) && ! /^In \S+ line \d+:$/.test( line ) )
+		.slice( -1 )
+		.join( ' ' );
+}
+
+export interface SetupDeps {
+	workspace: string;
+	source: string;
+	env: NodeJS.ProcessEnv;
+	onStep: ( slug: string, step: string, state: SiteSetup[ 'state' ] ) => void;
+	onLine: ( slug: string, line: string ) => void;
+	/** For tests: run a command without running it. */
+	run?: ( bin: string, args: string[], cwd: string, timeoutMs: number ) => Promise<ProcResult>;
+}
+
+interface StepDef {
+	id: string;
+	label: ( meta: SiteMeta ) => string;
+	run: ( meta: SiteMeta, x: ( bin: string, args: string[], cwd: string, timeoutMs: number ) => Promise<void> ) => Promise<void>;
+}
+
+export const SETUP_STEPS = ( deps: Pick<SetupDeps, 'workspace' | 'source'> ): StepDef[] => {
+	const p = ( meta: SiteMeta ) => sitePaths( deps.workspace, meta.slug );
+	return [
+		{
+			id: 'download',
+			label: ( meta ) => `Downloading blockstudio-theme${ meta.themeTag ? ` ${ meta.themeTag }` : '' }`,
+			run: async ( meta, x ) => {
+				fs.rmSync( p( meta ).theme, { recursive: true, force: true } );
+				await x( 'git', [ '-c', 'advice.detachedHead=false', 'clone', '--quiet', '--depth', '1', '--branch', meta.themeTag!, deps.source, p( meta ).theme ], p( meta ).root, 300_000 );
+				// The site is its own project, not a copy of the theme's history.
+				fs.rmSync( path.join( p( meta ).theme, '.git' ), { recursive: true, force: true } );
+			},
+		},
+		{
+			id: 'name',
+			label: ( meta ) => `Making it ${ meta.name }'s theme`,
+			run: ( meta, x ) => x( 'php', [ 'scripts/new-project.php', `--name=${ meta.name }`, `--slug=${ meta.slug }`, `--ns=${ namespaceOf( meta.slug ) }` ], p( meta ).theme, 60_000 ),
+		},
+		{
+			id: 'composer',
+			label: () => 'Installing the theme\'s PHP tools (Composer)',
+			run: ( meta, x ) => x( 'composer', [ 'update', '--lock', '--no-interaction', '--no-ansi', '--no-progress' ], p( meta ).theme, 600_000 ),
+		},
+		{
+			id: 'npm',
+			label: () => 'Installing the screenshot tools (npm)',
+			run: ( meta, x ) => x( 'npm', [ 'ci', '--no-audit', '--no-fund' ], p( meta ).theme, 600_000 ),
+		},
+		{
+			id: 'browser',
+			label: () => 'Installing the browser that takes screenshots',
+			run: ( meta, x ) => x( 'npx', [ '--no-install', 'playwright', 'install', 'chromium' ], p( meta ).theme, 900_000 ),
+		},
+		{
+			id: 'git',
+			label: () => 'Saving a first version with git',
+			run: async ( meta, x ) => {
+				const theme = p( meta ).theme;
+				await x( 'git', [ 'init', '--quiet', '--initial-branch=main' ], theme, 30_000 );
+				await x( 'git', [ 'add', '--all' ], theme, 60_000 );
+				const message = `New site from blockstudio-theme ${ meta.themeTag }`;
+				// The developer's git name when one is set; a placeholder otherwise, so a fresh Mac does not stop here.
+				await x( 'git', [ 'commit', '--quiet', '--no-verify', '-m', message ], theme, 60_000 ).catch( () =>
+					x( 'git', [ '-c', `user.name=${ meta.name }`, '-c', 'user.email=bench@localhost', 'commit', '--quiet', '--no-verify', '-m', message ], theme, 60_000 )
+				);
+			},
+		},
+	];
+};
+
+/**
+ * The note an agent in the developer's editor reads first: what this
+ * folder is, where to work, and where design runs go so Bench sees them.
+ */
+export function siteGuide( name: string, p: ReturnType<typeof sitePaths> ): string {
+	return `# ${ name }
+
+This folder was made by Blockstudio Bench, which is open in a browser and
+shows what you write here as it happens. Keep to this layout so it can.
+
+- \`theme/\`: the site's WordPress theme (blockstudio-theme). Read
+  \`theme/AGENTS.md\` before changing anything in it, and run the theme's
+  commands (\`composer ...\`, \`npm run ...\`) from inside \`theme/\`.
+- \`designs/\`: design runs, one folder each (\`design-studio-<seed>\`).
+  Bench makes a new run when the owner writes the brief; never move or
+  rename one.
+- \`bench.json\`: Bench's own record. Don't edit it.
+
+## Drawing a design run
+
+When the owner asks you to draw a run, the run's folder has \`STEPS.md\`:
+the theme's own steps for it. Follow them in order.
+
+- Draw each design in its own folder from that folder's \`PROMPT.md\`,
+  and nothing else: don't read the other designs, the theme, or this
+  file's folder while drawing. Use a separate subagent per folder when
+  you can, so the designs stay independent.
+- After drawing, measure: \`cd ${ p.theme } && npm run studio -- render <run folder>\`.
+- Then the critic (\`critic/PROMPT.md\`), render again, and refine the
+  survivors (\`REFINE.md\` in their folders), rendering after each.
+- Never pick a design yourself. The owner chooses in Bench.
+
+## Changing one design
+
+When the owner asks for a change to one design (\`t1\` to \`t8\`), edit only
+that folder's \`thumb.html\`, keep its idea unless asked otherwise, then
+render the run again.
+
+## Building the site
+
+Once the owner has chosen in Bench, the run is kept in
+\`theme/docs/design/studio.json\`. Build from it by \`theme/docs/playbook.md\`.
+`;
+}
+
+export class Sites {
+	private busy = new Set<string>();
+
+	constructor( private deps: SetupDeps ) {}
+
+	get workspace(): string {
+		return this.deps.workspace;
+	}
+
+	isBusy( slug: string ): boolean {
+		return this.busy.has( slug );
+	}
+
+	private exec = async ( slug: string, bin: string, args: string[], cwd: string, timeoutMs: number ): Promise<ProcResult> => {
+		if ( this.deps.run ) {
+			return this.deps.run( bin, args, cwd, timeoutMs );
+		}
+		return runProcess( bin, args, { cwd, env: this.deps.env, timeoutMs, onLine: ( line ) => this.deps.onLine( slug, line ) } );
+	};
+
+	/** Make the folder and start setup. Returns at once; progress goes out as events. */
+	async create( name: string ): Promise<SiteMeta> {
+		const clean = name.replace( /\s+/g, ' ' ).trim();
+		if ( clean.length < 2 || clean.length > 80 || /["\\]/.test( clean ) ) {
+			throw new SiteError( 'Give the site a name of 2 to 80 characters, without quotes or backslashes.' );
+		}
+		const slug = slugify( clean );
+		if ( ! SLUG.test( slug ) ) {
+			throw new SiteError( 'That name has no letters Bench can make a folder name from.' );
+		}
+		const p = sitePaths( this.workspace, slug );
+		if ( fs.existsSync( p.root ) ) {
+			throw new SiteError( `${ p.root } already exists. Open it from the list, or pick another name.` );
+		}
+		fs.mkdirSync( p.designs, { recursive: true } );
+		fs.writeFileSync( path.join( p.root, 'CLAUDE.md' ), siteGuide( clean, p ) );
+		const meta: SiteMeta = { name: clean, slug, created: new Date().toISOString(), themeTag: null, setup: { state: 'running', step: 'Finding the newest theme version', done: [] } };
+		writeSite( this.workspace, meta );
+		this.start( meta );
+		return meta;
+	}
+
+	/** Run setup again from the step that failed. */
+	resume( slug: string ): SiteMeta {
+		const meta = readSite( this.workspace, slug );
+		if ( ! meta ) {
+			throw new SiteError( 'No such site.' );
+		}
+		if ( this.busy.has( slug ) ) {
+			throw new SiteError( 'Setup is already running.' );
+		}
+		this.start( meta );
+		return meta;
+	}
+
+	private start( meta: SiteMeta ): void {
+		this.busy.add( meta.slug );
+		void this.setup( meta ).finally( () => this.busy.delete( meta.slug ) );
+	}
+
+	private async setup( meta: SiteMeta ): Promise<void> {
+		const say = ( step: string, state: SiteSetup[ 'state' ] ) => {
+			meta.setup = { ...meta.setup, step, state };
+			writeSite( this.workspace, meta );
+			this.deps.onStep( meta.slug, step, state );
+		};
+		const x = async ( bin: string, args: string[], cwd: string, timeoutMs: number ) => {
+			const r = await this.exec( meta.slug, bin, args, cwd, timeoutMs );
+			if ( ! r.ok ) {
+				const tail = lastWords( r.stderr || r.stdout );
+				throw new SiteError( r.timedOut ? `${ bin } took too long and was stopped.` : r.error?.includes( 'ENOENT' ) ? `${ bin } is not installed.` : `${ bin } ${ args[ 0 ] } failed${ tail ? `: ${ tail }` : '' }` );
+			}
+		};
+		try {
+			if ( ! meta.themeTag ) {
+				say( 'Finding the newest theme version', 'running' );
+				const r = await this.exec( meta.slug, 'git', [ 'ls-remote', '--tags', '--refs', this.deps.source ], this.workspace, 60_000 );
+				const tag = r.ok ? pickTag( r.stdout ) : null;
+				if ( ! tag ) {
+					throw new SiteError( r.ok ? `No release of blockstudio-theme from ${ CONTRACT.min } to below ${ CONTRACT.below } at ${ this.deps.source }.` : `Could not reach ${ this.deps.source }: ${ ( r.stderr || r.error || '' ).trim().split( '\n' ).pop() }` );
+				}
+				meta.themeTag = tag;
+			}
+			for ( const step of SETUP_STEPS( this.deps ) ) {
+				if ( meta.setup.done.includes( step.id ) ) {
+					continue;
+				}
+				say( step.label( meta ), 'running' );
+				await step.run( meta, x );
+				meta.setup = { ...meta.setup, done: [ ...meta.setup.done, step.id ] };
+			}
+			meta.setup = { state: 'ready', step: 'Ready', done: meta.setup.done };
+			writeSite( this.workspace, meta );
+			this.deps.onStep( meta.slug, 'Ready', 'ready' );
+		} catch ( error ) {
+			meta.setup = { ...meta.setup, state: 'failed', error: ( error as Error ).message };
+			writeSite( this.workspace, meta );
+			this.deps.onStep( meta.slug, meta.setup.step, 'failed' );
+		}
+	}
+}

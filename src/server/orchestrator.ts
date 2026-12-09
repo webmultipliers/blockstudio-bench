@@ -222,15 +222,17 @@ export class Orchestrator {
 				throw error;
 			}
 		}
+		let rolled = '';
 		const scratch = fs.mkdtempSync( path.join( os.tmpdir(), 'bench-brief-' ) );
 		const briefFile = path.join( scratch, 'site.md' );
 		fs.writeFileSync( briefFile, brief + '\n' );
 		try {
 			this.step( seed, 'Setting up four random starting points', this.deps.theme.describe( 'roll', dir, `--seed=${ seed }` ) );
-			const result = await this.deps.theme.roll( { brief: briefFile, seed, studio: dir, designAgent: this.deps.agent?.display ?? '' } );
+			const result = await this.deps.theme.roll( { brief: briefFile, seed, studio: dir, designAgent: input.run === false ? '' : this.deps.agent?.display ?? '' } );
 			if ( ! result.ok ) {
 				throw new InputError( `Roll failed: ${ ( result.stderr || result.stdout || result.error || '' ).trim().split( '\n' ).slice( -3 ).join( ' / ' ) }` );
 			}
+			rolled = result.stdout;
 		} finally {
 			this.running.delete( seed );
 			fs.rmSync( scratch, { recursive: true, force: true } );
@@ -240,6 +242,7 @@ export class Orchestrator {
 			throw new InputError( `${ dir } is not a plain folder after the roll.` );
 		}
 		this.read( dir );
+		this.writeSteps( dir, rolled, 'First round' );
 		if ( refs.length ) {
 			fs.writeFileSync( path.join( dir, 'refs.json' ), JSON.stringify( refs, null, '\t' ) + '\n' );
 		}
@@ -255,6 +258,35 @@ export class Orchestrator {
 		}
 		this.deps.bus.emit( { type: 'sessions', data: { seed } } );
 		return { seed, dir };
+	}
+
+	/**
+	 * The theme prints what to do next after --roll and --more. Bench keeps
+	 * it in the studio as STEPS.md, so the agent in the developer's editor
+	 * can be told "read STEPS.md" and gets the theme's own words.
+	 */
+	private writeSteps( dir: string, printed: string, round: string ): void {
+		const file = path.join( dir, 'STEPS.md' );
+		const head = fs.existsSync( file ) ? fs.readFileSync( file, 'utf8' ) + '\n' : `# Design run steps\n\nWritten by blockstudio-theme; kept here by Blockstudio Bench, which shows this folder live.\nRun every command from the theme folder: ${ this.deps.target }\n\n`;
+		fs.writeFileSync( file, `${ head }## ${ round }\n\n${ printed.trim() }\n` );
+	}
+
+	/** Four more starting points, with no agent: the theme rolls them and STEPS.md says what to draw. */
+	async moreRound( seed: number, dir: string ): Promise<void> {
+		if ( this.running.has( seed ) ) {
+			throw new BusyError( `Seed ${ seed } is running: ${ this.running.get( seed ) }.` );
+		}
+		const release = acquireLock( dir );
+		try {
+			const result = await this.deps.theme.more( dir );
+			if ( ! result.ok ) {
+				throw new InputError( `${ this.deps.theme.describe( 'more', dir ) } failed: ${ ( result.stderr || result.error || '' ).trim().split( '\n' ).slice( -2 ).join( ' / ' ) }` );
+			}
+			this.writeSteps( dir, result.stdout, 'Second round' );
+		} finally {
+			release();
+			this.deps.bus.emit( { type: 'sessions', data: { seed } } );
+		}
 	}
 
 	/** Draw whatever is not drawn yet in an existing studio, then render, judge and refine. */

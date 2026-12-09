@@ -15,8 +15,9 @@ implementation of them. When the theme changes one, this file and
 
 ## Commands
 
-All run from the theme root, `shell: false`. Milestone 1 runs none of them;
-it reads what they wrote. Milestone 2 runs the first three.
+All run from the theme root, `shell: false`. Bench runs `--roll`, `--more`
+and `--pick` itself; the agent in the developer's editor runs `npm run studio`
+from the steps in `STEPS.md`.
 
 | Command | What it does | Writes |
 | --- | --- | --- |
@@ -138,10 +139,15 @@ Bench follows the theme. Each gap, and what would close it:
 | `studio.lock` | not written by the theme | Bench-owned; reported when present (Milestone 2 writes it) |
 | `composer design -- --answers=... --apply` copies `studio.json` | `--pick` copies it; `--answers` carries the roll | read-only in Milestone 1 |
 
+## Site folders
+
+Bench makes each site at `<workspace>/<slug>/` from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>`, the clone's `.git` removed, then `php scripts/new-project.php --name --slug --ns`, `composer update --lock`, `npm ci`, `npx playwright install chromium` and a fresh `git init` and commit. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, outside the theme as the theme requires.
+
 ## What Bench adds to a studio folder
 
 Bench writes nothing into the theme. Into a studio folder it adds only these:
 
+- `STEPS.md`, what `--roll` (and `--more`) printed, under a heading per round, for the agent in the developer's editor.
 - `studio.lock` (`{ pid, startedAt }`), held while it runs something there and removed afterwards.
 - `bench-chat.json`, holding the owner's change requests for each design and the agent's replies.
 - `<id>/thumb.failed.html`, the previous drawing of a design that was redrawn by "Redraw the ones that failed".

@@ -74,7 +74,7 @@ export function createApp( ctx: BenchContext ): Hono {
 				void stream.writeSSE( { data: line } );
 			} );
 			stream.onAbort( unsubscribe );
-			await stream.writeSSE( { data: JSON.stringify( { type: 'log', data: 'Connected. Milestone 1 reads studios; it runs no commands.' } ) } );
+			await stream.writeSSE( { data: JSON.stringify( { type: 'log', data: 'Connected.' } ) } );
 			while ( ! stream.aborted ) {
 				await stream.sleep( 15000 );
 				await stream.writeSSE( { event: 'ping', data: '' } );

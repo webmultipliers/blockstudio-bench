@@ -12,7 +12,7 @@ export function Terminal( { lines, busy }: { lines: string[]; busy: boolean } ) 
 			<button type="button" className="flex w-full items-center justify-between px-3 py-2" aria-expanded={ open } onClick={ () => setOpen( ! open ) }>
 				<span className="font-mono">
 					{ busy && <span className="mr-2 inline-block h-2 w-2 animate-pulse rounded-full bg-emerald-400" /> }
-					{ open ? 'Hide' : 'Show' } what Claude is doing
+					{ open ? 'Hide' : 'Show' } what Bench is running
 				</span>
 				<span>{ open ? '▾' : '▴' }</span>
 			</button>

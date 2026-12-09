@@ -1,63 +1,70 @@
 # Blockstudio Bench
 
-**Start here.** Bench is the first step of a new WordPress site built on [blockstudio-theme](https://github.com/webmultipliers/blockstudio-theme). You describe the business. Claude draws four quite different first screens, and you see them side by side on desktop and phone. You can ask Claude to change any of them, then choose one. Bench then gives you the exact prompt to paste into Claude Code in VS Code, and Claude Code builds the site in the theme from your choice.
+**Start here for a new site.** Bench makes a folder for each site, pulls [blockstudio-theme](https://github.com/webmultipliers/blockstudio-theme) into it and sets it up. You describe the business, paste one prompt into Claude in VS Code, and watch the designs it draws appear in Bench as they land. You choose one, and Bench gives you the prompt that has Claude build the real theme from it.
 
 ```
- 1 Describe the site  →  2 Claude draws first screens  →  3 Choose a direction  →  4 Build it with Claude
-   (in Bench)             (in Bench, 3–6 minutes)          (in Bench, chat to change)  (in VS Code)
+Create site  →  1 Describe it  →  2 Claude draws first screens  →  3 Choose a direction  →  4 Build it with Claude
+(Bench)         (Bench)           (Claude in VS Code; Bench       (Bench)                   (Claude in VS Code)
+                                   shows them live)
 ```
 
-Why not ask Claude directly? Asked once, an agent draws the same safe page every time. Bench runs the theme's design studio for you. Each design comes from a separate Claude process that has never seen the theme. Each one is pushed into a different random layout. All of them are measured for contrast and phone layout, and a critic compares them against the "obvious" page. The result is real choices, not one guess.
+Why not ask Claude directly? Asked once, an agent draws the same safe page every time. The theme's design studio pushes each design into a different random layout, has each drawn without seeing the others, measures all of them for contrast and phone layout, and has a critic compare them against the "obvious" page. Bench sets that up, gives Claude the steps, and shows you the results.
 
-## Setup (once)
+## Start (once per computer)
 
-You need a Mac or Linux machine with Node 20+, PHP 8.2+, Composer and Claude Code. Bench runs on your computer only (http://127.0.0.1:4173).
+You need Node 20+, Git, PHP 8.2+, Composer, VS Code and the Claude Code extension. On a Mac with Homebrew:
 
 ```sh
-# 1. Tools (macOS with Homebrew; skip what you have)
 brew install node php composer
-npm install -g @anthropic-ai/claude-code
-claude            # log in once, then type /exit
-
-# 2. The theme, with its screenshot tools
-git clone https://github.com/webmultipliers/blockstudio-theme
-cd blockstudio-theme
-composer install
-npm ci && npx playwright install chromium
-cd ..
-
-# 3. Bench
-git clone https://github.com/webmultipliers/blockstudio-bench
-cd blockstudio-bench
-npm ci && npm run build
 ```
 
-## Run it
+1. Make a folder for your sites (for example `~/Sites`) and open it in VS Code: **File → Open Folder…**
+2. Open the terminal in VS Code (**Terminal → New Terminal**) and pull in Bench:
 
 ```sh
-cd blockstudio-bench
-node dist/bin/cli.js --target ../blockstudio-theme
+git clone https://github.com/webmultipliers/blockstudio-bench.git && cd blockstudio-bench && npm install
 ```
 
-Open **http://127.0.0.1:4173**. If anything from Setup is missing, the page lists it with the command that fixes it.
+3. Start it:
 
-1. **Describe the site.** Paste the brief: the business name, what it does, the headline, the main action and true facts. Press **Draw first screens**.
-2. **Wait while Claude draws.** Designs appear on the right as they finish. Each one is screenshotted and checked, and a critic marks the two best and most different with ★.
-3. **Choose.** Click a design to see it full size on desktop or phone. Type a change in the box ("warmer background", "bigger headline") and Claude redraws it. Choose one or two, then press **Build with Claude →**.
-4. **Build.** Click **Open in VS Code**, start Claude Code in the theme folder, and paste the prompt Bench shows. Claude turns the chosen design into the theme's tokens, blocks and pages, shows you a sketch to approve, and runs the theme's checks.
+```sh
+npm start
+```
 
-Earlier runs are listed on the start page. Closing Bench loses nothing, because a run is just a folder on disk.
+4. Cmd-click the address it prints (http://127.0.0.1:4173). Leave that terminal open; Ctrl-C stops Bench.
 
-| Flag | Default | |
+Next time, only steps 3 and 4 (`cd blockstudio-bench && npm start`). To update Bench: `git pull && npm install`.
+
+## Make a site
+
+1. **Create site.** Type the business name. Bench makes `<your sites folder>/<name>/`, downloads the newest blockstudio-theme release it supports into `theme/`, renames it for the site, installs its PHP and screenshot tools and saves a first git commit. It takes a few minutes the first time; the page shows each step, and a failed step can be retried from where it stopped.
+2. **Describe it.** Paste the brief: the business name, what it does, the headline, the main action and true facts. Press **Set up the designs**. Bench runs the theme's roll: four random starting points and a baseline, in `designs/design-studio-<seed>/`.
+3. **Draw.** Copy the prompt Bench shows into the Claude panel in VS Code and send it. Claude follows the theme's steps (`STEPS.md` in the run folder): it draws each design, takes screenshots and checks them with the theme's tools, and runs the critic. Bench watches the folder and shows each design as it lands.
+4. **Choose.** Click a design to see it on desktop or phone. To change one, type what you want and paste the prompt Bench makes into Claude; the picture updates when Claude is done. Choose one or two and press **Build with Claude →**.
+5. **Build.** Start a new chat in the Claude panel and paste the prompt Bench shows. Claude works in the site's `theme/` folder: it turns the chosen design into the theme's tokens, blocks and pages, shows you a sketch to approve, and runs the theme's checks.
+
+Each site folder looks like this:
+
+```
+~/Sites/harbour-bakery/
+  CLAUDE.md    what Claude should know about this folder (Bench writes it)
+  bench.json   Bench's record: name, theme version, setup state
+  theme/       the site's WordPress theme, its own git repository
+  designs/     one folder per design run
+```
+
+Your sites are listed on Bench's start page. Closing Bench loses nothing: everything is in those folders.
+
+| Flag (after `npm start --`) | Default | |
 | --- | --- | --- |
-| `--target` | current folder | the theme checkout |
+| `--workspace` | the folder `blockstudio-bench` is in | where site folders are made |
 | `--port` | `4173` | Bench stops if the port is taken rather than pick another |
-| `--agent` | `claude` | `claude` or `codex`; or set `DESIGN_AGENT` to any headless command |
-| `--studio` | none | a run folder made outside the temp folder, repeatable |
+| `--theme-source` | the theme's GitHub repository | a git URL or local clone to pull the theme from (also `BENCH_THEME_SOURCE`) |
+| `--agent` | none | `claude` or `codex`, only for Bench's own runner API (below) |
 
 ## How it works
 
-Bench never re-implements the theme. Every step is one of the theme's own commands. A roll is `composer design -- --roll`, the screenshots and checks are `npm run studio -- render`, and a pick is `composer design -- --pick`. Bench starts an agent process for each design, for the baseline and for the critic, each in its own folder with a cleaned environment and a time limit. Exactly what Bench reads from the theme is pinned in [CONTRACT.md](CONTRACT.md).
+Bench never re-implements the theme. Every step is one of the theme's own commands. A roll is `composer design -- --roll`, the screenshots and checks are `npm run studio -- render`, and a pick is `composer design -- --pick`. Bench runs the roll and the pick; Claude in VS Code runs the rest, from the steps the theme printed, which Bench keeps as `STEPS.md` in the run folder. Bench polls the designs folders every second and a half and updates the page when anything changes. Bench also has its own runner (`POST /api/studio/run` and friends, with `--agent`), which starts one headless agent process per design; the page does not use it. Exactly what Bench reads from the theme is pinned in [CONTRACT.md](CONTRACT.md).
 
 What the designers can still see: your Claude Code user settings and memory (for example `~/.claude/CLAUDE.md`). Designers and critic also share one model's habits.
 

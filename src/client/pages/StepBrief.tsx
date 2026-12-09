@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ProjectReport } from '../../shared/types';
+import type { SiteDetail } from '../../shared/types';
 import { postJson } from '../api';
 import { Button, Card } from '../components/ui';
 
@@ -11,7 +11,7 @@ interface Ref {
 	leave: string;
 }
 
-const EXAMPLE = `# Business name
+const example = ( name: string ) => `# ${ name }
 
 What the business is and who it is for, in two or three sentences.
 
@@ -21,15 +21,14 @@ Main action: what you want a visitor to do (call, book, order…).
 Facts: services, area served, hours, anything true the site can say.
 Voice: how it should sound.`;
 
-export function StepBrief( { report, onRolled }: { report: ProjectReport; onRolled: ( seed: number ) => void } ) {
+export function StepBrief( { site, onRolled }: { site: SiteDetail; onRolled: ( seed: number ) => void } ) {
 	const [ brief, setBrief ] = useState( '' );
 	const [ refs, setRefs ] = useState<Ref[]>( [] );
 	const [ more, setMore ] = useState( false );
 	const [ seed, setSeed ] = useState( '' );
-	const [ refine, setRefine ] = useState( 1 );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState<string | null>( null );
-	const canRun = Boolean( report.agent ) && report.ready;
+	const canRun = site.ready;
 	const input = 'w-full rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-black/10 focus:ring-2 focus:ring-accent focus:outline-none';
 
 	const submit = async ( event: React.FormEvent ) => {
@@ -37,7 +36,7 @@ export function StepBrief( { report, onRolled }: { report: ProjectReport; onRoll
 		setBusy( true );
 		setError( null );
 		try {
-			const done = await postJson<{ seed: number }>( '/api/studio/roll', { brief, seed: seed || undefined, references: refs.filter( ( r ) => r.url.trim() ), run: true, refine } );
+			const done = await postJson<{ seed: number }>( '/api/studio/roll', { site: site.slug, brief, seed: seed || undefined, references: refs.filter( ( r ) => r.url.trim() ), run: false } );
 			onRolled( done.seed );
 		} catch ( e ) {
 			setError( ( e as Error ).message );
@@ -47,10 +46,11 @@ export function StepBrief( { report, onRolled }: { report: ProjectReport; onRoll
 
 	return (
 		<form onSubmit={ submit }>
-			<div className="mb-8 text-center">
-				<h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">What site are you designing?</h1>
-				<p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-stone-600">
-					Describe the business. Claude draws four very different first screens for it, each from a different random layout so you don't get the same page four times, plus the obvious page to compare against. Then you choose, ask for changes, and hand it to Claude Code to build.
+			<div className="mb-8">
+				<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step 1 of 4</p>
+				<h1 className="mt-1 text-3xl font-semibold tracking-tight">Describe { site.name }</h1>
+				<p className="mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">
+					Write what the business is. Bench then sets up four very different random starting points and a baseline, and gives you one prompt to paste into Claude in VS Code, which draws them. You watch them appear here, choose, and hand the choice to Claude to build.
 				</p>
 			</div>
 			<Card className="p-6">
@@ -58,10 +58,10 @@ export function StepBrief( { report, onRolled }: { report: ProjectReport; onRoll
 					The brief
 				</label>
 				<p className="mt-0.5 text-sm text-stone-500">Use the real name, headline and facts. The designers see only this, so anything you leave out they cannot use, and they are told never to invent facts.</p>
-				<textarea id="brief" required minLength={ 20 } rows={ 12 } value={ brief } onChange={ ( e ) => setBrief( e.target.value ) } className={ `${ input } mt-3 font-mono leading-relaxed` } placeholder={ EXAMPLE } />
+				<textarea id="brief" required minLength={ 20 } rows={ 12 } value={ brief } onChange={ ( e ) => setBrief( e.target.value ) } className={ `${ input } mt-3 font-mono leading-relaxed` } placeholder={ example( site.name ) } />
 
 				<button type="button" className="mt-4 text-sm font-medium text-accent" aria-expanded={ more } onClick={ () => setMore( ! more ) }>
-					{ more ? '▾' : '▸' } Optional: reference sites and settings
+					{ more ? '▾' : '▸' } Optional: reference sites
 				</button>
 				{ more && (
 					<div className="mt-3 space-y-4 rounded-xl bg-paper p-4">
@@ -87,15 +87,6 @@ export function StepBrief( { report, onRolled }: { report: ProjectReport; onRoll
 						</div>
 						<div className="flex flex-wrap gap-6 text-sm">
 							<label>
-								<span className="block font-semibold">Polish rounds</span>
-								<span className="block text-stone-500">How many times the chosen designs look at their own screenshot and improve.</span>
-								<select value={ refine } onChange={ ( e ) => setRefine( Number( e.target.value ) ) } className={ `${ input } mt-1 w-40` }>
-									<option value={ 0 }>None</option>
-									<option value={ 1 }>One (default)</option>
-									<option value={ 2 }>Two</option>
-								</select>
-							</label>
-							<label>
 								<span className="block font-semibold">Seed</span>
 								<span className="block text-stone-500">Repeats an earlier random draw. Leave empty.</span>
 								<input inputMode="numeric" pattern="\d*" placeholder="random" value={ seed } onChange={ ( e ) => setSeed( e.target.value ) } className={ `${ input } mt-1 w-40 font-mono` } />
@@ -105,9 +96,9 @@ export function StepBrief( { report, onRolled }: { report: ProjectReport; onRoll
 				) }
 
 				<div className="mt-6 flex items-center justify-between gap-4 border-t border-black/5 pt-5">
-					<p className="text-sm text-stone-500">{ canRun ? <>Drawn by <span className="font-medium text-ink">{ report.agent!.kind === 'claude' ? 'Claude Code' : report.agent!.kind === 'codex' ? 'Codex' : report.agent!.display.split( /[\/\s]/ ).filter( Boolean ).pop() }</span> on this computer, one separate process per design.</> : 'Finish the setup above first.' }</p>
+					<p className="text-sm text-stone-500">{ canRun ? 'Saved in the site folder as the run\'s brief.' : 'This site is not set up yet.' }</p>
 					<Button type="submit" disabled={ busy || ! canRun }>
-						{ busy ? 'Starting…' : 'Draw first screens →' }
+						{ busy ? 'Setting up…' : 'Set up the designs →' }
 					</Button>
 				</div>
 				{ error && (
