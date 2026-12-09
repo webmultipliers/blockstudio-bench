@@ -1,0 +1,124 @@
+{
+	"seed": 81734,
+	"isolation": "prompt-only",
+	"references": {
+		"asked": 0,
+		"loaded": 0
+	},
+	"candidates": [
+		{
+			"id": "t1",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					1,
+					0
+				],
+				"field": 1,
+				"type_ratio": 9.4
+			},
+			"measured": {
+				"result": "pass",
+				"why": []
+			},
+			"idea": "A green wall of bread",
+			"kept": {
+				"headline": true,
+				"field": true,
+				"type_ratio": false
+			},
+			"broke": "type_ratio: 9.4 crowded the phone, so 7",
+			"refs": [],
+			"fonts": [
+				"Georgia (system)"
+			],
+			"group": "full-bleed colour wall",
+			"verdict": "kept",
+			"reason": "The green field and huge headline are nothing like the control."
+		},
+		{
+			"id": "t2",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					1,
+					2
+				],
+				"field": 0.15,
+				"type_ratio": 6.2
+			},
+			"measured": {
+				"result": "pass",
+				"why": []
+			},
+			"idea": "Paper and a big headline",
+			"kept": {
+				"headline": true,
+				"field": true,
+				"type_ratio": true
+			},
+			"broke": "",
+			"refs": [],
+			"fonts": [],
+			"group": "paper page, headline low",
+			"verdict": "cut",
+			"reason": "Could be mistaken for the control at a glance."
+		},
+		{
+			"id": "t3",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					1,
+					1
+				],
+				"field": 0.65,
+				"type_ratio": 2.5
+			},
+			"measured": {
+				"result": "fail",
+				"why": [
+					"thumb.html scrolls sideways at phone width"
+				]
+			}
+		},
+		{
+			"id": "t4",
+			"round": 1,
+			"control": false,
+			"roll": {
+				"headline": [
+					0,
+					1
+				],
+				"field": 0.25,
+				"type_ratio": 1.7
+			},
+			"measured": {
+				"result": "missing",
+				"why": [
+					"no thumb.html"
+				]
+			}
+		},
+		{
+			"id": "control",
+			"round": 1,
+			"control": true,
+			"measured": {
+				"result": "pass",
+				"why": []
+			}
+		}
+	],
+	"picked": null,
+	"critic": {
+		"picked": [
+			"t1"
+		],
+		"apart": "Only one is worth choosing; another round will be drawn."
+	}
+}

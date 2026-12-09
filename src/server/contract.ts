@@ -1,0 +1,121 @@
+/**
+ * The theme contract in code: the version range Bench accepts and a shape
+ * check for studio.json. CONTRACT.md is the same thing in words; change
+ * both together.
+ *
+ * The theme emits no schema_version, so a record is accepted when the
+ * theme's version is in range and the record has the shape below. A record
+ * that does carry a schema_version Bench does not know is refused: Bench
+ * never guesses at a newer shape.
+ */
+import type { Candidate, StudioRecord } from '../shared/types.js';
+
+export const CONTRACT = {
+	commit: '7d5c518a48f47fced8b9d5feeef7d4858e0e8c52',
+	min: '0.11.0',
+	below: '0.12.0',
+	/** schema_version values Bench reads. The theme emits none yet. */
+	schemaVersions: [] as string[],
+} as const;
+
+export class ContractError extends Error {}
+
+/** Compare two dotted versions: negative, zero or positive. */
+export function compareVersions( a: string, b: string ): number {
+	const pa = a.split( '.' ).map( ( n ) => parseInt( n, 10 ) || 0 );
+	const pb = b.split( '.' ).map( ( n ) => parseInt( n, 10 ) || 0 );
+	for ( let i = 0; i < Math.max( pa.length, pb.length ); i++ ) {
+		const d = ( pa[ i ] ?? 0 ) - ( pb[ i ] ?? 0 );
+		if ( d ) {
+			return d;
+		}
+	}
+	return 0;
+}
+
+export function versionAccepted( version: string ): boolean {
+	return compareVersions( version, CONTRACT.min ) >= 0 && compareVersions( version, CONTRACT.below ) < 0;
+}
+
+/** `Version:` from a theme's style.css header. */
+export function themeVersion( styleCss: string ): string | null {
+	const match = styleCss.match( /^\s*\*?\s*Version:\s*([0-9][0-9.]*)\s*$/m );
+	return match?.[ 1 ] ?? null;
+}
+
+const isObject = ( v: unknown ): v is Record<string, unknown> => typeof v === 'object' && v !== null && ! Array.isArray( v );
+const isNumber = ( v: unknown ): v is number => typeof v === 'number' && Number.isFinite( v );
+const isStringList = ( v: unknown ): v is string[] => Array.isArray( v ) && v.every( ( s ) => typeof s === 'string' );
+
+/** Refuse a schema_version Bench does not know; accept none. */
+export function checkSchemaVersion( data: unknown, where: string ): void {
+	if ( isObject( data ) && 'schema_version' in data ) {
+		const v = String( data.schema_version );
+		if ( ! ( CONTRACT.schemaVersions as readonly string[] ).includes( v ) ) {
+			throw new ContractError( `${ where } has schema_version "${ v }", which this Bench does not read (it reads ${ CONTRACT.schemaVersions.length ? CONTRACT.schemaVersions.join( ', ' ) : 'records without one' }). Update Bench and CONTRACT.md before opening it.` );
+		}
+	}
+}
+
+function candidate( raw: unknown, i: number ): Candidate {
+	const at = `candidates[${ i }]`;
+	if ( ! isObject( raw ) ) {
+		throw new ContractError( `${ at } is not an object` );
+	}
+	if ( typeof raw.id !== 'string' || ! /^(t\d+|control)$/.test( raw.id ) ) {
+		throw new ContractError( `${ at }.id is not t<n> or control` );
+	}
+	if ( typeof raw.control !== 'boolean' ) {
+		throw new ContractError( `${ at }.control is not a boolean` );
+	}
+	if ( ! isNumber( raw.round ) ) {
+		throw new ContractError( `${ at }.round is not a number` );
+	}
+	if ( raw.roll !== undefined ) {
+		const r = raw.roll;
+		if ( ! isObject( r ) || ! Array.isArray( r.headline ) || r.headline.length !== 2 || ! r.headline.every( isNumber ) || ! isNumber( r.field ) || ! isNumber( r.type_ratio ) ) {
+			throw new ContractError( `${ at }.roll is not { headline: [col, row], field, type_ratio }` );
+		}
+	}
+	if ( raw.measured !== undefined ) {
+		const m = raw.measured;
+		if ( ! isObject( m ) || ! [ 'pass', 'fail', 'unmeasured', 'missing' ].includes( m.result as string ) || ! isStringList( m.why ) ) {
+			throw new ContractError( `${ at }.measured is not { result: pass|fail|unmeasured|missing, why: string[] }` );
+		}
+	}
+	if ( raw.verdict !== undefined && raw.verdict !== 'kept' && raw.verdict !== 'cut' ) {
+		throw new ContractError( `${ at }.verdict is not kept or cut` );
+	}
+	if ( raw.kept !== undefined && ( ! isObject( raw.kept ) || ! Object.values( raw.kept ).every( ( v ) => typeof v === 'boolean' ) ) ) {
+		throw new ContractError( `${ at }.kept is not a map of axis to boolean` );
+	}
+	return raw as unknown as Candidate;
+}
+
+/** Check a parsed studio.json against the contract and return it typed. */
+export function parseStudio( data: unknown, where = 'studio.json' ): StudioRecord {
+	checkSchemaVersion( data, where );
+	if ( ! isObject( data ) ) {
+		throw new ContractError( `${ where } is not an object` );
+	}
+	if ( ! isNumber( data.seed ) || ! Number.isInteger( data.seed ) || data.seed < 0 ) {
+		throw new ContractError( `${ where }: seed is not a whole number` );
+	}
+	if ( data.isolation !== 'process' && data.isolation !== 'prompt-only' ) {
+		throw new ContractError( `${ where }: isolation is "${ String( data.isolation ) }", not process or prompt-only` );
+	}
+	if ( ! isObject( data.references ) || ! isNumber( data.references.asked ) || ! isNumber( data.references.loaded ) ) {
+		throw new ContractError( `${ where }: references is not { asked, loaded }` );
+	}
+	if ( ! Array.isArray( data.candidates ) || ! data.candidates.length ) {
+		throw new ContractError( `${ where }: candidates is not a non-empty list` );
+	}
+	data.candidates.forEach( candidate );
+	if ( data.picked !== null && typeof data.picked !== 'string' ) {
+		throw new ContractError( `${ where }: picked is not a candidate id or null` );
+	}
+	if ( data.critic !== undefined && ( ! isObject( data.critic ) || ! isStringList( data.critic.picked ) || typeof data.critic.apart !== 'string' ) ) {
+		throw new ContractError( `${ where }: critic is not { picked: string[], apart }` );
+	}
+	return data as unknown as StudioRecord;
+}

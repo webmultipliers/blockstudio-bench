@@ -1,0 +1,44 @@
+{
+	"name": "blockstudio-bench",
+	"version": "0.1.0",
+	"description": "A localhost workbench for blockstudio-theme's design studio: read a studio run, see its contact sheet, rolls, measurements and the critic's record.",
+	"license": "GPL-2.0-or-later",
+	"type": "module",
+	"bin": {
+		"blockstudio-bench": "dist/bin/cli.js"
+	},
+	"files": [
+		"dist",
+		"CONTRACT.md",
+		"README.md"
+	],
+	"engines": {
+		"node": ">=20"
+	},
+	"scripts": {
+		"build": "vite build && tsc -p tsconfig.server.json",
+		"dev:client": "vite",
+		"start": "node dist/bin/cli.js",
+		"prepack": "npm run build",
+		"typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.json --noEmit",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@hono/node-server": "^2.1.11",
+		"fflate": "^0.8.4",
+		"hono": "^5.0.0"
+	},
+	"devDependencies": {
+		"@tailwindcss/vite": "^4.3.5",
+		"@types/node": "^26.6.11",
+		"@types/react": "^19.3.3",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.3.1",
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^7.0.2",
+		"vite": "^8.4.2",
+		"vitest": "^5.1.2"
+	}
+}
