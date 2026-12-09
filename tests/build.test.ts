@@ -1,6 +1,6 @@
 /**
  * Steps 5 and 6: reading the proposals Claude sketched, serving a sketch
- * self-contained, the Playground blueprint, the files a theme zip takes,
+ * self-contained, the Cove site and the readiness check, the files a theme zip takes,
  * and where the wizard stands.
  */
 import { execFileSync } from 'node:child_process';
@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildState, sketchPage } from '../src/server/build.js';
-import { blueprint, siteTitle } from '../src/server/preview.js';
+import { buildState, readiness, sketchPage } from '../src/server/build.js';
+import { firstUrl, Previews } from '../src/server/preview.js';
 import { shippedFiles } from '../src/server/theme-zip.js';
 import { stepOf } from '../src/client/wizard.js';
 import { approvePrompt, buildPrompt } from '../src/client/prompts.js';
@@ -57,7 +57,7 @@ describe( 'buildState', () => {
 	it( 'is empty for a theme with no proposals yet', () => {
 		const bare = path.join( tmp, 'bare' );
 		fs.mkdirSync( bare );
-		expect( buildState( bare, bare, 't3' ) ).toEqual( { proposal: null, note: null, applied: false } );
+		expect( buildState( bare, bare, 't3' ) ).toEqual( { proposal: null, note: null, applied: false, ready: null } );
 	} );
 } );
 
@@ -84,20 +84,79 @@ describe( 'sketchPage', () => {
 	} );
 } );
 
-describe( 'preview', () => {
-	it( 'activates the theme, sets the title from deploy.json and syncs the pages', () => {
-		expect( siteTitle( theme ) ).toBeNull();
-		fs.mkdirSync( path.join( theme, 'scripts' ), { recursive: true } );
-		fs.writeFileSync( path.join( theme, 'scripts', 'deploy.json' ), '{"site_title":"Ash & Tallow"}' );
-		const title = siteTitle( theme );
-		expect( title ).toBe( 'Ash & Tallow' );
-		const bp = blueprint( 'ash-tallow', title ) as { steps: Record<string, unknown>[] };
-		expect( bp.steps ).toEqual( [
-			{ step: 'activateTheme', themeFolderName: 'ash-tallow' },
-			{ step: 'setSiteOptions', options: { blogname: 'Ash & Tallow' } },
-			{ step: 'wp-cli', command: 'wp bs pages sync --format=json' },
-		] );
-		expect( ( blueprint( 'x', null ) as { steps: unknown[] } ).steps ).toHaveLength( 2 );
+describe( 'readiness', () => {
+	it( "passes when the theme's check does, and lists what it finds when it fails", async () => {
+		const site = path.join( tmp, 'ready' );
+		fs.mkdirSync( path.join( site, 'scripts' ), { recursive: true } );
+		const check = path.join( site, 'scripts', 'check.php' );
+		fs.writeFileSync( check, '<?php fwrite( STDERR, "pages/about: [write: ...] left\\nhome: no opening of its own\\n2 problem(s).\\n" ); exit( 1 );' );
+		expect( await readiness( site, process.env ) ).toEqual( {
+			passed: false,
+			problems: [ 'pages/about: [write: ...] left', 'home: no opening of its own' ],
+		} );
+		fs.writeFileSync( check, '<?php echo "ok\\n";' );
+		expect( await readiness( site, process.env ) ).toEqual( { passed: true, problems: [] } );
+	} );
+} );
+
+describe( 'cove site', () => {
+	const fake = path.join( os.tmpdir(), `bench-cove-${ process.pid }` );
+	const cove = path.join( fake, 'cove' );
+	const log = path.join( fake, 'calls.log' );
+	const site = path.join( fake, 'workspace', 'ash-tallow', 'theme' );
+
+	beforeAll( () => {
+		fs.mkdirSync( path.join( site, 'scripts' ), { recursive: true } );
+		fs.writeFileSync( path.join( site, 'scripts', 'post-deploy.sh' ), `echo "deploy WP_CLI=$WP_CLI $*" >> ${ log }\n` );
+		fs.writeFileSync( cove, [
+			'#!/bin/bash',
+			`echo "$*" >> ${ log }`,
+			`dir=${ fake }/Sites/$2.localhost/public`,
+			'case "$1" in',
+			'  version) echo "cove 1.0" ;;',
+			'  path) echo "$dir" ;;',
+			'  url) echo "https://$2.localhost" ;;',
+			'  add) mkdir -p "$dir/wp-content/themes" && touch "$dir/wp-config.php" ;;',
+			'  login) echo "https://$2.localhost/wp-login.php?once=abc" ;;',
+			'esac',
+		].join( '\n' ) );
+		fs.chmodSync( cove, 0o755 );
+	} );
+	afterAll( () => fs.rmSync( fake, { recursive: true, force: true } ) );
+
+	it( 'makes the Cove site once, links the workspace theme into it and runs the theme deploy', async () => {
+		const previews = new Previews( { env: process.env, onChange: () => undefined, cove } );
+		expect( ( await previews.status( 'ash-tallow', site ) ).state ).toBe( 'stopped' );
+		const done = await previews.start( 'ash-tallow', site );
+		expect( done ).toEqual( expect.objectContaining( { state: 'ready', url: 'https://ash-tallow.localhost' } ) );
+		const link = path.join( fake, 'Sites', 'ash-tallow.localhost', 'public', 'wp-content', 'themes', 'ash-tallow' );
+		expect( fs.realpathSync( link ) ).toBe( fs.realpathSync( site ) );
+		expect( ( await previews.status( 'ash-tallow', site ) ).state ).toBe( 'ready' );
+		await previews.start( 'ash-tallow', site );
+		const calls = fs.readFileSync( log, 'utf8' );
+		expect( calls.match( /^add /gm ) ).toHaveLength( 1 );
+		expect( calls ).toContain( 'wp ash-tallow theme activate ash-tallow' );
+		expect( calls ).toContain( `deploy WP_CLI=${ cove } wp ash-tallow --path=${ path.dirname( path.dirname( path.dirname( link ) ) ) }` );
+		expect( await previews.login( 'ash-tallow', site ) ).toBe( 'https://ash-tallow.localhost/wp-login.php?once=abc' );
+	} );
+
+	it( 'reports a link that points at another theme as not set up', async () => {
+		const previews = new Previews( { env: process.env, onChange: () => undefined, cove } );
+		const other = path.join( fake, 'other' );
+		fs.mkdirSync( other, { recursive: true } );
+		expect( ( await previews.status( 'ash-tallow', other ) ).state ).toBe( 'stopped' );
+	} );
+
+	it( 'says so when Cove is not installed', async () => {
+		const previews = new Previews( { env: process.env, onChange: () => undefined, cove: path.join( fake, 'no-cove' ) } );
+		const r = await previews.start( 'ash-tallow', site );
+		expect( r.state ).toBe( 'failed' );
+		expect( r.detail ).toMatch( /Cove is not installed/ );
+	} );
+
+	it( 'finds the address in what a command prints', () => {
+		expect( firstUrl( '\x1b[32mhttps://a.localhost\x1b[0m.' ) ).toBe( 'https://a.localhost' );
+		expect( firstUrl( 'nothing' ) ).toBeNull();
 	} );
 } );
 

@@ -1,175 +1,158 @@
 /**
- * Step 6: the site running on this computer, in WordPress Playground.
+ * Step 6: the site on this computer, in Cove (https://cove.run), the local
+ * WordPress the owner already uses. Each Bench site gets a Cove site of the
+ * same name (`https://<slug>.localhost`), set up the way the theme's README
+ * says a local WordPress is:
  *
- * Playground is WordPress compiled to WebAssembly, started with Node: no
- * PHP server, no database, nothing installed. Bench starts it with the
- * site's theme folder mounted (live: a file Claude changes shows on the
- * next reload), activates the theme, sets the site's title from
- * `scripts/deploy.json` when the theme has one, and syncs `pages/` with
- * `wp bs pages sync`, which is what the theme's own deploy runs. It needs
- * the internet the first time: WordPress from wordpress.org (`BENCH_WP`
- * names another version or zip) and WP-CLI from playground.wordpress.net. The
- * WordPress inside lives in memory, so stopping it throws it away; the
- * theme's files are never written by it.
+ *   cove add <slug>                      (once, when Cove has no such site)
+ *   <cove path>/wp-content/themes/<slug> → a link to the site's theme/
+ *   cove wp <slug> theme activate <slug>; … rewrite structure '/%postname%/'
+ *   WP_CLI="cove wp <slug>" bash theme/scripts/post-deploy.sh --path=<cove path>
  *
- * One per site, on the first free port from 9400. Stopped when Bench stops.
+ * The link means a file Claude changes shows on the next reload; pressing
+ * Set up again re-syncs pages/. Cove keeps the site, its database and its
+ * uploads between runs; Bench never deletes one. Bench writes into Cove's
+ * site folder only the link, and runs only `cove` (its own WP-CLI with
+ * `cove wp`) and the theme's post-deploy script, each on the owner's
+ * request. Cove keeps its sites in ~/Cove/Sites and the database in its
+ * own MariaDB; neither can move, so the theme is the only part of the site
+ * in the workspace, and the only part anyone edits.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
-import { createRequire } from 'node:module';
 import type { PreviewState } from '../shared/types.js';
-import { guardedFile } from './bridge/fs-guard.js';
+import { runProcess, type ProcResult } from './bridge/proc.js';
 
 const KEEP_LINES = 40;
-const READY = /Ready! WordPress is running on (http:\/\/\S+)/;
-const START_TIMEOUT_MS = 10 * 60_000;
 
-/** The Playground command line that ships with Bench. */
-export function playgroundCli(): string {
-	const require = createRequire( import.meta.url );
-	return path.join( path.dirname( require.resolve( '@wp-playground/cli/package.json' ) ), 'wp-playground.js' );
-}
+export class PreviewError extends Error {}
 
-export function freePort( from = 9400, tries = 50 ): Promise<number> {
-	return new Promise( ( resolve, reject ) => {
-		const attempt = ( port: number, left: number ) => {
-			const probe = net.createServer();
-			probe.once( 'error', () => ( left > 0 ? attempt( port + 1, left - 1 ) : reject( new Error( `No free port from ${ from }.` ) ) ) );
-			probe.listen( port, '127.0.0.1', () => probe.close( () => resolve( port ) ) );
-		};
-		attempt( from, tries );
-	} );
-}
-
-/** The site's title as the theme's deploy sets it, when the design wrote one. */
-export function siteTitle( theme: string ): string | null {
-	try {
-		const file = guardedFile( theme, 'scripts/deploy.json' );
-		if ( ! file ) {
-			return null;
-		}
-		const data = JSON.parse( fs.readFileSync( file, 'utf8' ) ) as { site_title?: unknown };
-		return typeof data.site_title === 'string' && data.site_title.trim() ? data.site_title.trim() : null;
-	} catch {
-		return null;
-	}
-}
-
-/** The Blueprint Playground runs once WordPress is installed. */
-export function blueprint( folder: string, title: string | null ): Record<string, unknown> {
-	const steps: Record<string, unknown>[] = [ { step: 'activateTheme', themeFolderName: folder } ];
-	if ( title ) {
-		steps.push( { step: 'setSiteOptions', options: { blogname: title } } );
-	}
-	// Playground downloads WP-CLI for this step (from playground.wordpress.net).
-	steps.push( { step: 'wp-cli', command: 'wp bs pages sync --format=json' } );
-	// The versions come from the command line (--wp, --php), so a blueprint never overrides BENCH_WP.
-	return { landingPage: '/', steps };
-}
-
-interface Running {
-	child: ChildProcess | null;
-	state: PreviewState;
-}
+const tail = ( r: ProcResult ) => ( r.stderr || r.stdout || r.error || '' ).trim().split( '\n' ).slice( -3 ).join( ' / ' );
+export const firstUrl = ( text: string ) => /https?:\/\/\S+/.exec( text.replace( /\x1b\[[0-9;]*[A-Za-z]/g, '' ) )?.[ 0 ]?.replace( /[)\].,]+$/, '' ) ?? null;
 
 export class Previews {
-	private runs = new Map<string, Running>();
+	private states = new Map<string, PreviewState>();
+	private busy = new Set<string>();
 
-	constructor( private deps: { env: NodeJS.ProcessEnv; onChange: ( slug: string, state: PreviewState ) => void; cli?: string } ) {
-		process.once( 'exit', () => this.stopAll() );
+	constructor( private deps: { env: NodeJS.ProcessEnv; onChange: ( slug: string, state: PreviewState ) => void; cove?: string } ) {}
+
+	private get cove() {
+		return this.deps.cove ?? this.deps.env.BENCH_COVE ?? 'cove';
 	}
 
-	status( slug: string ): PreviewState {
-		return this.runs.get( slug )?.state ?? { state: 'stopped', url: null, detail: '', log: [] };
+	private run( bin: string, args: string[], cwd: string, onLine?: ( line: string ) => void, env: NodeJS.ProcessEnv = {} ) {
+		return runProcess( bin, args, { cwd, env: { ...this.deps.env, ...env }, timeoutMs: 300_000, onLine } );
 	}
 
-	private set( slug: string, run: Running, patch: Partial<PreviewState> ) {
-		run.state = { ...run.state, ...patch };
-		this.deps.onChange( slug, run.state );
+	/** Cove's folder for the site, or null when Cove has none (or is not installed). */
+	private async covePath( slug: string, cwd: string ): Promise<string | null> {
+		const r = await this.run( this.cove, [ 'path', slug ], cwd );
+		const dir = r.ok ? ( r.stdout.trim().split( '\n' ).pop() ?? '' ).trim() : '';
+		return dir && fs.existsSync( path.join( dir, 'wp-config.php' ) ) ? dir : null;
 	}
 
-	/** Start (or restart) the site's WordPress. Resolves once it is starting; readiness arrives as a change. */
-	async start( slug: string, theme: string ): Promise<PreviewState> {
-		this.stop( slug );
-		if ( ! fs.existsSync( path.join( theme, 'vendor', 'autoload.php' ) ) ) {
-			throw new Error( "The theme's PHP tools are not installed (theme/vendor is missing). Run `composer install` in the theme folder, then start again." );
+	private async coveUrl( slug: string, cwd: string ): Promise<string> {
+		const r = await this.run( this.cove, [ 'url', slug ], cwd );
+		return ( r.ok && firstUrl( r.stdout ) ) || `https://${ slug }.localhost`;
+	}
+
+	/** What Cove has for this site now: set up (with its address) when Cove has the site and its theme link points here. */
+	async status( slug: string, theme: string ): Promise<PreviewState> {
+		const known = this.states.get( slug );
+		if ( this.busy.has( slug ) && known ) {
+			return known;
 		}
-		const run: Running = { child: null, state: { state: 'starting', url: null, detail: 'Starting WordPress (the first time downloads it, about a minute)…', log: [] } };
-		this.runs.set( slug, run );
-		this.deps.onChange( slug, run.state );
+		const dir = await this.covePath( slug, theme );
+		let linked = false;
+		try {
+			linked = Boolean( dir && fs.realpathSync( path.join( dir, 'wp-content', 'themes', slug ) ) === fs.realpathSync( theme ) );
+		} catch {
+			// no link yet
+		}
+		if ( dir && linked ) {
+			return { state: 'ready', url: await this.coveUrl( slug, theme ), detail: '', log: known?.log ?? [] };
+		}
+		return known?.state === 'failed' ? known : { state: 'stopped', url: null, detail: '', log: [] };
+	}
 
-		const port = await freePort();
-		const env = this.deps.env;
-		const mounts: string[] = [ '--mount-dir', theme, `/wordpress/wp-content/themes/${ slug }` ];
-		const file = path.join( os.tmpdir(), `bench-preview-${ slug }.json` );
-		fs.writeFileSync( file, JSON.stringify( blueprint( slug, siteTitle( theme ) ), null, '\t' ) );
-		const args = [ this.deps.cli ?? playgroundCli(), 'server', `--port=${ port }`, `--wp=${ env.BENCH_WP || 'latest' }`, '--php=8.3', ...mounts, `--blueprint=${ file }` ];
-		const child = spawn( process.execPath, args, { cwd: os.tmpdir(), env, shell: false, windowsHide: true, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
-		run.child = child;
-		const timer = setTimeout( () => {
-			if ( run.state.state === 'starting' ) {
-				this.set( slug, run, { state: 'failed', detail: 'WordPress took more than ten minutes to start.' } );
-				child.kill();
-			}
-		}, START_TIMEOUT_MS );
-		timer.unref();
+	private set( slug: string, patch: Partial<PreviewState> ): PreviewState {
+		const now = { ...( this.states.get( slug ) ?? { state: 'stopped', url: null, detail: '', log: [] } ), ...patch } as PreviewState;
+		this.states.set( slug, now );
+		this.deps.onChange( slug, now );
+		return now;
+	}
+
+	/** Make (or refresh) the Cove site. Resolves when it is set up or has failed; progress arrives as changes. */
+	async start( slug: string, theme: string ): Promise<PreviewState> {
+		if ( this.busy.has( slug ) ) {
+			throw new PreviewError( 'Already setting this site up.' );
+		}
+		this.busy.add( slug );
+		const log: string[] = [];
 		const onLine = ( line: string ) => {
 			const text = line.replace( /\x1b\[[0-9;]*[A-Za-z]/g, '' ).trimEnd();
-			if ( ! text.trim() || this.runs.get( slug ) !== run ) {
-				return;
-			}
-			const log = [ ...run.state.log, text ].slice( -KEEP_LINES );
-			const ready = READY.exec( text );
-			if ( ready ) {
-				clearTimeout( timer );
-				this.set( slug, run, { state: 'ready', url: ready[ 1 ]!.replace( /\/$/, '' ), detail: '', log } );
-			} else if ( /^Error\b/.test( text ) && run.state.state === 'starting' ) {
-				this.set( slug, run, { state: 'failed', detail: text, log } );
-			} else {
-				run.state = { ...run.state, log };
+			if ( text.trim() ) {
+				log.push( text );
+				this.set( slug, { log: log.slice( -KEEP_LINES ) } );
 			}
 		};
-		for ( const stream of [ child.stdout, child.stderr ] ) {
-			let partial = '';
-			stream?.setEncoding( 'utf8' );
-			stream?.on( 'data', ( chunk: string ) => {
-				const lines = ( partial + chunk ).split( /\r?\n|\r/ );
-				partial = lines.pop() ?? '';
-				lines.forEach( onLine );
-			} );
+		const step = ( detail: string ) => this.set( slug, { state: 'starting', url: null, detail, log: log.slice( -KEEP_LINES ) } );
+		const fail = ( detail: string ) => this.set( slug, { state: 'failed', url: null, detail, log: log.slice( -KEEP_LINES ) } );
+		try {
+			step( 'Looking for the site in Cove…' );
+			const version = await this.run( this.cove, [ 'version' ], theme );
+			if ( ! version.ok ) {
+				return fail( 'Cove is not installed, or not on the PATH. Install it from https://cove.run, then press Set up again.' );
+			}
+			let dir = await this.covePath( slug, theme );
+			if ( ! dir ) {
+				step( `Making ${ slug }.localhost in Cove…` );
+				const made = await this.run( this.cove, [ 'add', slug ], theme, onLine );
+				dir = await this.covePath( slug, theme );
+				if ( ! dir ) {
+					return fail( `cove add ${ slug } did not make a WordPress site: ${ tail( made ) }` );
+				}
+			}
+			const themes = path.join( dir, 'wp-content', 'themes' );
+			const link = path.join( themes, slug );
+			const existing = fs.lstatSync( link, { throwIfNoEntry: false } );
+			if ( existing && ! existing.isSymbolicLink() ) {
+				return fail( `${ link } is a folder, not Bench's link to this theme. Move it away, then press Set up again.` );
+			}
+			if ( existing ) {
+				fs.unlinkSync( link );
+			}
+			fs.mkdirSync( themes, { recursive: true } );
+			fs.symlinkSync( theme, link, 'dir' );
+
+			step( 'Activating the theme…' );
+			for ( const args of [ [ 'theme', 'activate', slug ], [ 'rewrite', 'structure', '/%postname%/' ] ] ) {
+				const r = await this.run( this.cove, [ 'wp', slug, ...args ], theme, onLine );
+				if ( ! r.ok ) {
+					return fail( `cove wp ${ slug } ${ args.join( ' ' ) } failed: ${ tail( r ) }` );
+				}
+			}
+			step( "Adding the pages (the theme's post-deploy script)…" );
+			// The theme's deploy calls WP-CLI as WP_CLI says; Cove's runs on the PHP the site runs on.
+			const deploy = await this.run( 'bash', [ path.join( theme, 'scripts', 'post-deploy.sh' ), `--path=${ dir }` ], theme, onLine, { WP_CLI: `${ this.cove } wp ${ slug }` } );
+			if ( ! deploy.ok ) {
+				return fail( `The theme's post-deploy script failed: ${ tail( deploy ) }` );
+			}
+			return this.set( slug, { state: 'ready', url: await this.coveUrl( slug, theme ), detail: '', log: log.slice( -KEEP_LINES ) } );
+		} catch ( error ) {
+			return fail( ( error as Error ).message );
+		} finally {
+			this.busy.delete( slug );
 		}
-		child.on( 'error', ( error ) => this.runs.get( slug ) === run && this.set( slug, run, { state: 'failed', detail: error.message } ) );
-		child.on( 'close', ( code ) => {
-			clearTimeout( timer );
-			if ( this.runs.get( slug ) !== run ) {
-				return;
-			}
-			run.child = null;
-			if ( run.state.state === 'failed' ) {
-				return;
-			}
-			const last = run.state.log.filter( ( l ) => /error|fail|could not/i.test( l ) ).slice( -1 )[ 0 ];
-			this.set( slug, run, { state: run.state.state === 'ready' ? 'stopped' : 'failed', url: null, detail: run.state.state === 'ready' ? `WordPress stopped (exit ${ code }).` : last ?? `WordPress stopped before it was ready (exit ${ code }).` } );
-		} );
-		return run.state;
 	}
 
-	stop( slug: string ): void {
-		const run = this.runs.get( slug );
-		if ( ! run ) {
-			return;
+	/** A one-time WordPress admin sign-in link, from `cove login`. */
+	async login( slug: string, theme: string ): Promise<string> {
+		const r = await this.run( this.cove, [ 'login', slug, '--plain' ], theme );
+		const url = r.ok ? firstUrl( r.stdout ) : null;
+		if ( ! url ) {
+			throw new PreviewError( `cove login ${ slug } gave no link: ${ tail( r ) }` );
 		}
-		this.runs.delete( slug );
-		run.child?.kill();
-		this.deps.onChange( slug, this.status( slug ) );
-	}
-
-	stopAll(): void {
-		for ( const slug of [ ...this.runs.keys() ] ) {
-			this.stop( slug );
-		}
+		return url;
 	}
 }

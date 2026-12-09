@@ -158,9 +158,11 @@ export interface BuildState {
 	note: string | null;
 	/** The theme's design.json says a proposal was applied (`status: "set"`). */
 	applied: boolean;
+	/** Once applied: whether the theme's own check passes, and what it still finds. Null before. */
+	ready: { passed: boolean; problems: string[] } | null;
 }
 
-/** The site running locally in WordPress Playground (step 6). */
+/** The site in Cove (https://cove.run) on this computer (step 6). */
 export interface PreviewState {
 	state: 'stopped' | 'starting' | 'ready' | 'failed';
 	/** The address of the running site. */

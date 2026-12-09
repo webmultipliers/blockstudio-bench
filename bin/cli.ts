@@ -94,12 +94,6 @@ for ( const meta of listSites( workspace ) ) {
 }
 bench.watch();
 const previews = new Previews( { env: process.env, onChange: ( slug, state ) => bus.emit( { type: 'preview', data: { slug, ...state } } ) } );
-for ( const signal of [ 'SIGINT', 'SIGTERM' ] as const ) {
-	process.once( signal, () => {
-		previews.stopAll();
-		process.exit( 0 );
-	} );
-}
 const app = createApp( { bench, bus, previews, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
 
 const server = serve( { fetch: app.fetch, hostname: HOST, port }, ( info ) => {

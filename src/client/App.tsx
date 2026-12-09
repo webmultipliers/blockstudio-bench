@@ -356,7 +356,7 @@ export function App() {
 					{ detail && step === 3 && <ChooseCanvas detail={ detail } chosen={ chosen } focus={ focus } setFocus={ setFocus } /> }
 					{ detail && step === 4 && picked && <BuildCanvas detail={ detail } chosen={ picked } /> }
 					{ detail && step === 5 && <ReviewCanvas detail={ detail } /> }
-					{ detail && step === 6 && <TestCanvas preview={ preview } /> }
+					{ detail && step === 6 && <TestCanvas detail={ detail } preview={ preview } /> }
 				</main>
 			</div>
 			<Terminal lines={ lines } busy={ false } />

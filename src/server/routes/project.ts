@@ -6,10 +6,14 @@ import { preflight, themeChecks } from '../preflight.js';
 import { scanSessions } from '../sessions.js';
 import { readSite, SiteError, sitePaths } from '../sites.js';
 import { themeZip, ZipError } from '../theme-zip.js';
+import { readiness } from '../build.js';
+import { PreviewError } from '../preview.js';
+
+class NotReady extends Error {}
 
 export function projectRoutes( ctx: BenchContext ): Hono {
 	const app = new Hono();
-	app.onError( ( error, c ) => c.json( { error: error.message }, error instanceof SiteError || error instanceof SyntaxError || error instanceof ZipError ? 400 : 500 ) );
+	app.onError( ( error, c ) => c.json( { error: error.message }, error instanceof NotReady ? 409 : error instanceof SiteError || error instanceof SyntaxError || error instanceof ZipError || error instanceof PreviewError ? 400 : 500 ) );
 
 	const readySite = ( slug: string ) => {
 		const meta = readSite( ctx.bench.workspace, slug );
@@ -59,21 +63,31 @@ export function projectRoutes( ctx: BenchContext ): Hono {
 		return c.json( { started: true }, 202 );
 	} );
 
-	// Step 6: the site in a throwaway WordPress on this computer.
-	app.get( '/sites/:slug/preview', ( c ) => c.json( ctx.previews.status( readySite( c.req.param( 'slug' ) ).meta.slug ) ) );
+	// Step 6: the site in Cove, once the theme's own check passes.
+	const built = async ( theme: string ) => {
+		const r = await readiness( theme, process.env );
+		if ( ! r.passed ) {
+			throw new NotReady( `Claude is still building the site: the theme's check finds ${ r.problems.length } thing${ r.problems.length === 1 ? '' : 's' } left. Try again when it passes.` );
+		}
+	};
+	app.get( '/sites/:slug/preview', async ( c ) => {
+		const { meta, paths } = readySite( c.req.param( 'slug' ) );
+		return c.json( await ctx.previews.status( meta.slug, paths.theme ) );
+	} );
 	app.post( '/sites/:slug/preview', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
-		return c.json( await ctx.previews.start( meta.slug, paths.theme ), 202 );
+		await built( paths.theme );
+		return c.json( await ctx.previews.start( meta.slug, paths.theme ) );
 	} );
-	app.post( '/sites/:slug/preview/stop', ( c ) => {
-		const { meta } = readySite( c.req.param( 'slug' ) );
-		ctx.previews.stop( meta.slug );
-		return c.json( ctx.previews.status( meta.slug ) );
+	app.post( '/sites/:slug/preview/login', async ( c ) => {
+		const { meta, paths } = readySite( c.req.param( 'slug' ) );
+		return c.json( { url: await ctx.previews.login( meta.slug, paths.theme ) } );
 	} );
 
 	// Step 6: the theme as a zip to upload to any WordPress.
 	app.get( '/sites/:slug/theme.zip', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
+		await built( paths.theme );
 		ctx.bus.emit( { type: 'log', data: `[${ meta.slug }] Building the theme zip (composer install --no-dev)…` } );
 		const zip = await themeZip( paths.theme, meta.slug, process.env, ( line ) => ctx.bus.emit( { type: 'log', data: `[${ meta.slug }] ${ line }` } ) );
 		ctx.bus.emit( { type: 'log', data: `[${ meta.slug }] Theme zip ready (${ Math.round( zip.length / 1024 ) } KB).` } );

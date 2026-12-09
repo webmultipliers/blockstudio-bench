@@ -6,7 +6,7 @@ import type { Workbench } from './workbench.js';
 export interface BenchContext {
 	bench: Workbench;
 	bus: EventBus;
-	/** Each site's WordPress, running in Playground (step 6). */
+	/** Each site's WordPress in Cove (step 6). */
 	previews: Previews;
 	token: string;
 	/** The exact origin the UI is served from, e.g. http://127.0.0.1:4173. */
