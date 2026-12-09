@@ -244,7 +244,23 @@ Bench opens the run as soon as the folder appears. The command prints the
 steps of the run; save that output as \`STEPS.md\` in the run folder, then
 follow it in order.
 
-## 3. Draw, measure, judge
+## 3. Gather references, before anyone draws
+
+Never a website: no page is screenshotted, a competitor's least of all.
+
+- First ask the owner for their own photographs (the place, the work, the
+  tools, the materials, the signs and paperwork). Put them in the run's
+  \`owner/\` folder and describe each in \`owner/owner.json\` as the
+  steps say, with who took it and how it is the owner's to give. Skip this
+  if they have none.
+- Then choose up to ten objects from open collections (the steps name
+  them), searched with words from the brief and picked from well down the
+  results, into the run's \`refs.json\`.
+- Run \`composer design -- --refs --studio=<run folder>\` from \`theme/\`.
+  It refuses anything whose licence is not open, and hands each designer
+  its own share.
+
+## 4. Draw, measure, judge
 
 - Draw each design in its own folder from that folder's \`PROMPT.md\`,
   and nothing else: don't read the other designs, the theme, or this

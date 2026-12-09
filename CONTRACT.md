@@ -8,9 +8,9 @@ implementation of them. When the theme changes one, this file and
 | | |
 | --- | --- |
 | Theme | `webmultipliers/blockstudio-theme` |
-| Pinned commit | `7d5c518a48f47fced8b9d5feeef7d4858e0e8c52` (0.11.1, PR #45, 2026-12-09) |
+| Pinned commit | `819511d6a4ef2c6b2d2fc5b0f5bd1fbf2cd1c3fa` (0.12.0, PR #48, 2026-12-09) |
 | Tools cut | 0.11.0 (`0630781`, PR #44) |
-| Versions Bench accepts | `>= 0.11.0` and `< 0.12.0`, read from `Version:` in the theme's `style.css` |
+| Versions Bench accepts | `>= 0.11.0` and `< 0.13.0`, read from `Version:` in the theme's `style.css` (new sites start from the newest tag in range, 0.12.0 today) |
 | `schema_version` | **None emitted.** See "Versioning" below. |
 
 ## Commands
@@ -22,10 +22,10 @@ runs `--roll` and `npm run studio`, as the site's `CLAUDE.md` says.
 | Command | What it does | Writes |
 | --- | --- | --- |
 | `composer design -- --roll --brief=FILE [--seed=N] [--studio=DIR]` | Draws a seed and four candidate rolls, creates the studio folder outside the theme (refuses one inside it, or one that already holds `studio.json`) | `DIR/studio.json`, `DIR/{site,brief}.md`, `DIR/refs.json`, a folder per process (`t1`..`t4`, `control`, `critic`) each with `PROMPT.md`, `site.md`, `brief.md`; designers also `roll.json` |
-| `npm run studio -- refs DIR` | Screenshots each reference in `DIR/refs.json`, hands loaded ones to the designers | `DIR/refs/<id>.png`, `DIR/<tN>/refs/`, `refs.json` (`loaded`), `studio.json` `references` |
+| `composer design -- --refs --studio=DIR` (0.12.0) | Reads the owner's files (`DIR/owner/`, `owner/owner.json`) and the open-collection objects in `DIR/refs.json` (`met`, `artic`, `cleveland`, by object id, never a URL), refuses any whose rights are not CC0, public domain or CC BY, and hands every designer the owner's files and a different two objects, the critic all of them. Replaces 0.11's `npm run studio -- refs`, which screenshotted web pages | `DIR/refs/<id>.jpg`, `DIR/lineage.json`, `DIR/<id>/refs/` and `DIR/<id>/refs.json`, `studio.json` `references` |
 | `npm run studio -- render DIR` | Renders and measures every candidate at both profiles, merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
 | `composer design -- --more --studio=DIR` | A second round of four (`t5`..`t8`, `round: 2`), once | `studio.json`, new folders |
-| `composer design -- --pick=tN --studio=DIR` | Records the owner's pick (never the control) | `DIR/studio.json` `picked`, and a copy at `<theme>/docs/design/studio.json` |
+| `composer design -- --pick=tN --studio=DIR` | Records the owner's pick (never the control) | `DIR/studio.json` `picked`, and copies at `<theme>/docs/design/studio.json` and (0.12.0) `<theme>/docs/design/lineage.json` |
 | `composer design -- --answers=FILE` | Writes the seed and applies it; carries the picked roll into `design.json` as `roll` | theme files |
 | `composer check` | Repo rules, PHPUnit, PHPCS, PHPStan | nothing |
 

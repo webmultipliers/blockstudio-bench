@@ -8,7 +8,7 @@ import { Workbench } from '../src/server/workbench.js';
 import { EventBus } from '../src/server/stream.js';
 
 const ok = ( stdout = '' ): ProcResult => ( { ok: true, code: 0, timedOut: false, durationMs: 1, stdout, stderr: '' } );
-const LS = [ 'aaa\trefs/tags/v0.10.9', 'bbb\trefs/tags/v0.11.1', 'ccc\trefs/tags/v0.11.3', 'ddd\trefs/tags/v0.12.0', 'eee\trefs/tags/v0.11.10-rc' ].join( '\n' );
+const LS = [ 'aaa\trefs/tags/v0.10.9', 'bbb\trefs/tags/v0.11.1', 'ccc\trefs/tags/v0.11.3', 'ddd\trefs/tags/v0.13.0', 'eee\trefs/tags/v0.11.10-rc' ].join( '\n' );
 
 let ws: string;
 let calls: string[];
@@ -66,7 +66,8 @@ describe( 'sites', () => {
 
 	it( 'takes the newest release this Bench reads', () => {
 		expect( pickTag( LS ) ).toBe( 'v0.11.3' );
-		expect( pickTag( 'x\trefs/tags/v0.12.0' ) ).toBeNull();
+		expect( pickTag( 'x\trefs/tags/v0.13.0' ) ).toBeNull();
+		expect( pickTag( LS + '\nfff\trefs/tags/v0.12.0' ) ).toBe( 'v0.12.0' );
 	} );
 
 	it( 'makes the folder, pulls the theme at the tag and sets it up', async () => {
