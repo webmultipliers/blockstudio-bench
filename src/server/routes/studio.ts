@@ -1,6 +1,7 @@
 /**
- * Reading one studio run: its record, its pictures, a candidate's page in
- * a sandbox, and the whole folder as a zip. Nothing here writes.
+ * One studio run: its record, its pictures, a candidate's page in a
+ * sandbox and the whole folder as a zip, plus the two steps the page runs
+ * (another round, the owner's pick).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,9 +11,9 @@ import type { CandidateFiles, StudioDetail } from '../../shared/types.js';
 import type { BenchContext } from '../context.js';
 import { checkSchemaVersion, ContractError } from '../contract.js';
 import { GuardError, guardedFile } from '../bridge/fs-guard.js';
-import { findSession, scanSessions, type FoundSession } from '../sessions.js';
+import { findSession, type FoundSession } from '../sessions.js';
 import { studioPack } from '../export.js';
-import { BusyError, InputError, readChat, type RollInput } from '../orchestrator.js';
+import { InputError } from '../orchestrator.js';
 import { LockedError } from '../bridge/lock.js';
 import { studioCommand } from '../bridge/studio-cli.js';
 import { readSite, SiteError, sitePaths } from '../sites.js';
@@ -20,6 +21,7 @@ import type { Orchestrator } from '../orchestrator.js';
 
 const SEED = /^\d{1,9}$/;
 const ID = /^(t\d{1,2}|control)$/;
+const PICKABLE = /^t\d{1,2}$/;
 const IMAGE = /^(t\d{1,2}|control|critic)\/(desktop|phone)(-dark)?\.png$|^critic\/(t\d{1,2}|control)-(desktop|phone)\.png$|^contact-sheet\.png$|^refs\/r?[A-Za-z0-9_-]{1,40}\.(png|jpg)$/;
 
 /**
@@ -96,7 +98,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		if ( error instanceof NotFound ) {
 			return c.json( { error: error.message }, 404 );
 		}
-		if ( error instanceof BusyError || error instanceof LockedError ) {
+		if ( error instanceof LockedError ) {
 			return c.json( { error: error.message }, 409 );
 		}
 		if ( error instanceof InputError || error instanceof SyntaxError || error instanceof SiteError ) {
@@ -115,107 +117,32 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		}
 		return data as Record<string, unknown>;
 	};
-	const refineOf = ( v: unknown ) => ( v === undefined ? 1 : Number( v ) );
 	const studioOf = ( found: FoundSession ) => {
 		if ( found.summary.source !== 'studio' ) {
 			throw new InputError( 'That is the record kept in the theme, not a studio folder.' );
 		}
 		return found.summary.dir;
 	};
-	const runner = ( found: FoundSession ): Orchestrator => {
+	const siteOf = ( found: FoundSession ): Orchestrator => {
 		if ( ! found.summary.site ) {
 			throw new InputError( 'That run is not in a site Bench made.' );
 		}
 		return ctx.bench.orchestrator( found.summary.site );
 	};
-	const seedOf = ( v: unknown ): number => {
-		if ( typeof v !== 'number' && typeof v !== 'string' ) {
-			throw new InputError( 'seed is required' );
-		}
-		if ( ! SEED.test( String( v ) ) ) {
-			throw new GuardError( 'seed must be digits' );
-		}
-		return Number( v );
-	};
-
-	app.post( '/roll', async ( c ) => {
-		const b = await body( c );
-		if ( typeof b.site !== 'string' ) {
-			throw new InputError( 'Say which site this design run is for.' );
-		}
-		const orchestrator = ctx.bench.orchestrator( b.site );
-		let seed = b.seed === undefined || b.seed === '' || b.seed === null ? undefined : seedOf( b.seed );
-		// Seeds name runs across all sites, so a new one must be free everywhere.
-		const taken = new Set( scanSessions( ctx.bench.scan() ).map( ( f ) => f.summary.seed ) );
-		if ( seed !== undefined && taken.has( seed ) ) {
-			throw new BusyError( `Seed ${ seed } is already a run here. Leave the seed empty for a new one.` );
-		}
-		while ( seed === undefined || taken.has( seed ) ) {
-			seed = Math.floor( Math.random() * 999_999 ) + 1;
-		}
-		const input: RollInput = {
-			brief: typeof b.brief === 'string' ? b.brief : '',
-			seed,
-			references: Array.isArray( b.references ) ? ( b.references as RollInput[ 'references' ] ) : [],
-			run: b.run !== false,
-			refine: refineOf( b.refine ),
-		};
-		return c.json( await orchestrator.roll( input ), 201 );
-	} );
-
-	app.post( '/run', async ( c ) => {
-		const b = await body( c );
-		const seed = seedOf( b.seed );
-		const found = findSession( ctx.bench.scan(), seed );
-		if ( ! found ) {
-			throw new NotFound( `No readable studio for seed ${ seed }` );
-		}
-		runner( found ).run( seed, studioOf( found ), refineOf( b.refine ) );
-		return c.json( { seed, started: true }, 202 );
-	} );
-
-	app.post( '/:seed/retry', async ( c ) => {
-		const found = session( ctx, c );
-		const b = await body( c );
-		const ids = Array.isArray( b.ids ) ? b.ids : [];
-		if ( ! ids.every( ( id ) => typeof id === 'string' && ID.test( id ) ) ) {
-			throw new GuardError( 'ids must be candidate ids' );
-		}
-		runner( found ).retry( found.record!.seed, studioOf( found ), ids as string[] );
-		return c.json( { seed: found.record!.seed, started: true }, 202 );
-	} );
-
-	app.post( '/:seed/more', async ( c ) => {
-		const found = session( ctx, c );
-		const b = await body( c ).catch( () => ( {} as Record<string, unknown> ) );
-		runner( found ).more( found.record!.seed, studioOf( found ), refineOf( b.refine ) );
-		return c.json( { seed: found.record!.seed, started: true }, 202 );
-	} );
-
-	// Another round for the editor's agent to draw: the theme rolls it, STEPS.md says what to do.
+	// Another round for the editor's agent to draw: `studio more` rolls it, STEPS.md says what to do.
 	app.post( '/:seed/round', async ( c ) => {
 		const found = session( ctx, c );
-		await runner( found ).moreRound( found.record!.seed, studioOf( found ) );
+		await siteOf( found ).moreRound( found.record!.seed, studioOf( found ) );
 		return c.json( { seed: found.record!.seed } );
-	} );
-
-	app.post( '/:seed/revise', async ( c ) => {
-		const found = session( ctx, c );
-		const b = await body( c );
-		if ( typeof b.id !== 'string' || ! /^t\d{1,2}$/.test( b.id ) ) {
-			throw new GuardError( 'id must be a candidate id (not the control)' );
-		}
-		runner( found ).revise( found.record!.seed, studioOf( found ), b.id, typeof b.message === 'string' ? b.message : '' );
-		return c.json( { seed: found.record!.seed, started: true }, 202 );
 	} );
 
 	app.post( '/:seed/pick', async ( c ) => {
 		const found = session( ctx, c );
 		const b = await body( c );
-		if ( typeof b.id !== 'string' || ! /^t\d{1,2}$/.test( b.id ) ) {
+		if ( typeof b.id !== 'string' || ! PICKABLE.test( b.id ) ) {
 			throw new GuardError( 'id must be a candidate id (not the control)' );
 		}
-		await runner( found ).pick( found.record!.seed, studioOf( found ), b.id );
+		await siteOf( found ).pick( found.record!.seed, studioOf( found ), b.id );
 		return c.json( { seed: found.record!.seed, picked: b.id } );
 	} );
 
@@ -241,7 +168,6 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			files: found.summary.source === 'studio' ? filesFor( dir, found.record!.candidates.map( ( one ) => one.id ) ) : [],
 			verdict,
 			commands: commandsFor( found ),
-			chat: found.summary.source === 'studio' ? readChat( dir ) : {},
 			target: site ? sitePaths( ctx.bench.workspace, site.slug ).theme : '',
 			site: site ? { slug: site.slug, name: site.name, dir: sitePaths( ctx.bench.workspace, site.slug ).root } : null,
 			title: siteTitle( dir, found.summary.source ) || site?.name || '',

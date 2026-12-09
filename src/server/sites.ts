@@ -106,9 +106,9 @@ export function listSites( workspace: string ): SiteMeta[] {
 		.sort( ( a, b ) => b.created.localeCompare( a.created ) );
 }
 
-export function summaryOf( workspace: string, meta: SiteMeta, runs: number, running: boolean ): SiteSummary {
+export function summaryOf( workspace: string, meta: SiteMeta, runs: number ): SiteSummary {
 	const p = sitePaths( workspace, meta.slug );
-	return { name: meta.name, slug: meta.slug, dir: p.root, theme: p.theme, designs: p.designs, created: meta.created, themeTag: meta.themeTag, setup: meta.setup, runs, running };
+	return { name: meta.name, slug: meta.slug, dir: p.root, theme: p.theme, designs: p.designs, created: meta.created, themeTag: meta.themeTag, setup: meta.setup, runs };
 }
 
 /** The newest release tag of the theme that this Bench reads. */
@@ -168,16 +168,6 @@ export const SETUP_STEPS = ( deps: Pick<SetupDeps, 'workspace' | 'source'> ): St
 			run: ( meta, x ) => x( 'composer', [ 'update', '--lock', '--no-interaction', '--no-ansi', '--no-progress' ], p( meta ).theme, 600_000 ),
 		},
 		{
-			id: 'npm',
-			label: () => 'Installing the theme\'s test tools (npm)',
-			run: ( meta, x ) => x( 'npm', [ 'ci', '--no-audit', '--no-fund' ], p( meta ).theme, 600_000 ),
-		},
-		{
-			id: 'browser',
-			label: () => 'Installing the browser the theme\'s tests use',
-			run: ( meta, x ) => x( 'npx', [ '--no-install', 'playwright', 'install', 'chromium' ], p( meta ).theme, 900_000 ),
-		},
-		{
 			id: 'git',
 			label: () => 'Saving a first version with git',
 			run: async ( meta, x ) => {
@@ -212,7 +202,7 @@ so it can.
 
 - \`theme/\`: the site's WordPress theme (blockstudio-theme). Read
   \`theme/AGENTS.md\` before changing anything in it, and run the theme's
-  commands (\`composer ...\`, \`npm run ...\`) from inside \`theme/\`.
+  commands (\`composer ...\`) from inside \`theme/\`.
 - \`designs/\`: design runs, one folder each (\`design-studio-<seed>\`),
   and the briefs they were rolled from. Never move or rename a run.
 - \`bench.json\`: Bench's own record. Don't edit it.

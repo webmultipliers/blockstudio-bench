@@ -1,5 +1,4 @@
 import type { EventBus } from './stream.js';
-import type { AgentConfig } from './runners/cli-adapter.js';
 import type { Workbench } from './workbench.js';
 
 /** What every route is given: the sites and their runs, and the event bus. */
@@ -13,5 +12,4 @@ export interface BenchContext {
 	hosts: string[];
 	/** Built UI folder; null serves a note instead (tests, dev). */
 	clientDir: string | null;
-	agent: AgentConfig | null;
 }

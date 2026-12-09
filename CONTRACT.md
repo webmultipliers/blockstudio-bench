@@ -10,7 +10,7 @@ still runs. When either side changes one of these, this file and
 | | |
 | --- | --- |
 | Theme | `webmultipliers/blockstudio-theme` |
-| Pinned commit | `819511d6a4ef2c6b2d2fc5b0f5bd1fbf2cd1c3fa` (0.12.0, PR #48, 2026-12-09) |
+| Pinned commit | `965150be71d40162c579e0fcdedaa981819de843` (v0.14.0, PR #50, 2026-12-09) |
 | Versions Bench accepts | `>= 0.11.0` and `< 0.15.0` (0.13.x hands the studio to Bench; 0.14.x has no studio left, only the hand-off files), read from `Version:` in the theme's `style.css` (new sites start from the newest tag in range) |
 | Studio moved from | the theme's `composer design -- --roll/--refs/--more/--pick`, `npm run studio -- render`, `docs/design/brief.md` (0.12.0); removed from the theme in 0.14.0 |
 | `schema_version` | **None emitted.** See "Versioning" below. |
@@ -19,7 +19,7 @@ still runs. When either side changes one of these, this file and
 
 `node <bench>/dist/bin/studio.js <command>` (`bin/studio.ts`,
 `src/server/studio/`). The agent in the developer's editor runs it as the
-site's `CLAUDE.md` says; Bench's own runner runs the same command.
+site's `CLAUDE.md` says. The page itself runs only `more` and `pick`.
 
 | Command | What it does | Writes |
 | --- | --- | --- |
@@ -150,23 +150,18 @@ Bench follows the theme. Each gap, and what would close it:
 | Keyed check output for 7 rules | `measured.result` + sentences, 4 machine checks | shows the sentences verbatim |
 | `cut_by: "playwright"`, `promoted: true` | not recorded | badges a failed measurement as such from `measured.result`; promote waits for the theme to record it |
 | `isolation: 'process' \| 'api'` | `'process' \| 'prompt-only'` | `prompt-only` shows the "Non-isolated fallback run" warning |
-| `studio.lock` | not written by the theme | Bench-owned; reported when present (Milestone 2 writes it) |
-| `composer design -- --answers=... --apply` copies `studio.json` | `--pick` copies it; `--answers` carries the roll | read-only in Milestone 1 |
+| `studio.lock` | not written by the theme | Bench-owned; held while the page runs `more` or `pick` |
+| `composer design -- --answers=... --apply` copies `studio.json` | `--answers` carries the roll | Bench's `pick` writes the theme's copy |
 
 ## Site folders
 
-Bench makes each site at `<workspace>/<slug>/` from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>`, the clone's `.git` removed, then `php scripts/new-project.php --name --slug --ns`, `composer update --lock`, `npm ci`, `npx playwright install chromium` and a fresh `git init` and commit. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, outside the theme as the theme requires.
+Bench makes each site at `<workspace>/<slug>/` from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>`, the clone's `.git` removed, then `php scripts/new-project.php --name --slug --ns`, `composer update --lock` and a fresh `git init` and commit. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, outside the theme as the theme requires.
 
 ## What Bench adds to a studio folder
 
 Bench writes into the theme only at the pick (the two hand-off files above). Into a run folder, besides what the studio commands write, it adds only these:
 
-- `STEPS.md`, what `roll` (and `more`) printed, for the agent in the developer's editor (the agent writes it when it rolls).
+- `STEPS.md`, what `roll` (and `more`) printed, for the agent in the developer's editor (the agent writes it when it rolls; Bench adds the second round).
+- `studio.lock` (`{ pid, startedAt }`), held while it runs `more` or `pick` there and removed afterwards.
 
 Besides run folders, a site's `designs/` holds `brief-<seed>.md`, the brief each run was rolled from.
-- `studio.lock` (`{ pid, startedAt }`), held while it runs something there and removed afterwards.
-- `bench-chat.json`, holding the owner's change requests for each design and the agent's replies.
-- `<id>/thumb.failed.html`, the previous drawing of a design that was redrawn by "Redraw the ones that failed".
-- `critic/verdict.rejected.json`, a verdict that failed the shape check twice, kept for reading. Render never merges it.
-
-Agent processes are started in `<studio>/<id>/` with the first line of the prompt only. `PROMPT.md` or `REFINE.md`, which the studio wrote, says everything else. An owner's change request is appended to that line between `<<<` and `>>>`.

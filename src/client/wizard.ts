@@ -10,12 +10,9 @@ export const STEPS: { n: Step; title: string; blurb: string }[] = [
 ];
 
 /** Where a run stands, from what is on disk: drawn and measured means it is time to choose; picked means build. */
-export function stepOf( detail: StudioDetail | null, running: boolean, chosen: string[] ): Step {
+export function stepOf( detail: StudioDetail | null, chosen: string[] ): Step {
 	if ( ! detail ) {
 		return 1;
-	}
-	if ( running ) {
-		return 2;
 	}
 	const measured = detail.record.candidates.every( ( c ) => c.measured );
 	if ( ! measured ) {

@@ -85,7 +85,7 @@ describe( 'sites', () => {
 		expect( calls[ 1 ] ).toBe( `git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.11.3 https://example.test/theme.git ${ path.join( root, 'theme' ) }` );
 		expect( calls ).toContain( 'php scripts/new-project.php --name=Quayside Joinery --slug=quayside-joinery --ns=quaysidejoinery' );
 		expect( calls ).toContain( 'composer update --lock --no-interaction --no-ansi --no-progress' );
-		expect( calls ).toContain( 'npx --no-install playwright install chromium' );
+		expect( calls.some( ( c ) => c.startsWith( 'npm ' ) || c.startsWith( 'npx ' ) ) ).toBe( false );
 		const saved = readSite( ws, 'quayside-joinery' )!;
 		expect( saved.setup.state ).toBe( 'ready' );
 		expect( saved.themeTag ).toBe( 'v0.11.3' );
@@ -135,7 +135,7 @@ describe( 'sites', () => {
 		const sites = make();
 		await sites.create( 'Acme' );
 		await settle( sites, 'acme' );
-		const bench = new Workbench( { sites, agent: null, bus: new EventBus( ( s ) => s ), env: {} } );
+		const bench = new Workbench( { sites, bus: new EventBus( ( s ) => s ), env: {} } );
 		const before = bench.fingerprint();
 		fs.mkdirSync( path.join( ws, 'acme', 'designs', 'design-studio-5', 't1' ), { recursive: true } );
 		expect( bench.fingerprint() ).not.toBe( before );

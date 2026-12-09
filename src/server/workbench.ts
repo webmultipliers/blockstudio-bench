@@ -8,18 +8,16 @@ import path from 'node:path';
 import type { SiteSummary } from '../shared/types.js';
 import { studioCli } from './bridge/studio-cli.js';
 import { Orchestrator, type OrchestratorDeps } from './orchestrator.js';
-import type { AgentConfig } from './runners/cli-adapter.js';
 import { scanSessions, type ScanOptions } from './sessions.js';
 import { listSites, readSite, sitePaths, summaryOf, SiteError, type Sites } from './sites.js';
 import type { EventBus } from './stream.js';
 
 export interface WorkbenchDeps {
 	sites: Sites;
-	agent: AgentConfig | null;
 	bus: EventBus;
 	env: NodeJS.ProcessEnv;
 	/** For tests: build a site's orchestrator another way. */
-	makeOrchestrator?: ( deps: Pick<OrchestratorDeps, 'target' | 'studioParent'> ) => Orchestrator;
+	makeOrchestrator?: ( deps: Pick<OrchestratorDeps, 'target'> ) => Orchestrator;
 }
 
 export class Workbench {
@@ -51,14 +49,12 @@ export class Workbench {
 		let one = this.orchestrators.get( slug );
 		if ( ! one ) {
 			const p = sitePaths( this.workspace, slug );
-			const base = { target: p.theme, studioParent: p.designs };
+			const base = { target: p.theme };
 			one =
 				this.deps.makeOrchestrator?.( base ) ??
 				new Orchestrator( {
-					...base,
-					agent: this.deps.agent,
+					target: base.target,
 					bus: this.deps.bus,
-					env: this.deps.env,
 					studio: studioCli( p.theme, this.deps.env, ( line ) => this.deps.bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ) ),
 				} );
 			this.orchestrators.set( slug, one );
@@ -66,17 +62,11 @@ export class Workbench {
 		return one;
 	}
 
-	/** Seeds running in any site, and the step. */
-	status(): Record<number, string> {
-		return Object.assign( {}, ...[ ...this.orchestrators.values() ].map( ( o ) => o.status() ) ) as Record<number, string>;
-	}
-
 	summaries(): SiteSummary[] {
 		const runs = scanSessions( this.scan() );
 		return listSites( this.workspace ).map( ( meta ) => {
 			const mine = runs.filter( ( r ) => r.summary.site === meta.slug && r.summary.source === 'studio' );
-			const running = Object.keys( this.orchestrators.get( meta.slug )?.status() ?? {} ).length > 0;
-			return summaryOf( this.workspace, meta, mine.length, running );
+			return summaryOf( this.workspace, meta, mine.length );
 		} );
 	}
 

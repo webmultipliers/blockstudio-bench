@@ -15,7 +15,6 @@ import { serve } from '@hono/node-server';
 import { createApp } from '../src/server/index.js';
 import { preflight } from '../src/server/preflight.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
-import { resolveAgent } from '../src/server/runners/cli-adapter.js';
 import { defaultWorkspace, listSites, refreshGuide, Sites, THEME_SOURCE } from '../src/server/sites.js';
 import { Workbench } from '../src/server/workbench.js';
 
@@ -25,7 +24,6 @@ const { values } = parseArgs( {
 	options: {
 		workspace: { type: 'string' },
 		port: { type: 'string', default: '4173' },
-		agent: { type: 'string' },
 		'theme-source': { type: 'string' },
 		help: { type: 'boolean', short: 'h', default: false },
 	},
@@ -37,9 +35,7 @@ if ( values.help ) {
   --workspace     Where Bench makes a folder for each site (default: the folder
                   blockstudio-bench was cloned into, the one VS Code has open).
   --port          Port on 127.0.0.1 (default 4173). Bench stops if it is taken.
-  --theme-source  Where to get blockstudio-theme (default: its GitHub repository).
-  --agent         claude or codex, only for Bench's own runner (the API). The
-                  usual way is to draw with Claude in VS Code.` );
+  --theme-source  Where to get blockstudio-theme (default: its GitHub repository).` );
 	process.exit( 0 );
 }
 
@@ -64,18 +60,6 @@ for ( const check of report.checks ) {
 	console.log( `  ${ check.ok ? '✓' : check.level === 'error' ? '✗' : '!' } ${ check.label }: ${ check.detail }${ check.ok || ! check.fix ? '' : `\n      ${ check.fix }` }` );
 }
 
-if ( values.agent && ! [ 'claude', 'codex' ].includes( values.agent ) ) {
-	console.error( '--agent must be claude or codex. For any other command, set DESIGN_AGENT.' );
-	process.exit( 1 );
-}
-let agent: ReturnType<typeof resolveAgent> = null;
-try {
-	agent = values.agent || process.env.DESIGN_AGENT ? resolveAgent( values.agent ) : null;
-} catch ( error ) {
-	console.error( `DESIGN_AGENT could not be read: ${ ( error as Error ).message }` );
-	process.exit( 1 );
-}
-
 const token = crypto.randomBytes( 24 ).toString( 'base64url' );
 const origin = `http://${ HOST }:${ port }`;
 const redact = makeRedactor( process.env, [ token ] );
@@ -90,13 +74,13 @@ const sites = new Sites( {
 	},
 	onLine: ( slug, line ) => bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ),
 } );
-const bench = new Workbench( { sites, agent, bus, env: process.env } );
+const bench = new Workbench( { sites, bus, env: process.env } );
 // Sites made by an older Bench get this Bench's instructions for Claude.
 for ( const meta of listSites( workspace ) ) {
 	refreshGuide( workspace, meta );
 }
 bench.watch();
-const app = createApp( { bench, bus, agent, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
+const app = createApp( { bench, bus, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
 
 const server = serve( { fetch: app.fetch, hostname: HOST, port }, ( info ) => {
 	if ( info.address !== HOST ) {

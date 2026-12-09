@@ -1,9 +1,3 @@
-import { DEMO, demoImage, demoPage, installDemo } from './demo';
-
-if ( DEMO ) {
-	installDemo();
-}
-
 /** The per-launch token the server wrote into index.html, sent with every API call. */
 const meta = document.querySelector<HTMLMetaElement>( 'meta[name="bench-token"]' );
 export const token = meta?.content && meta.content !== '%BENCH_TOKEN%' ? meta.content : '';
@@ -35,8 +29,8 @@ export async function download( url: string, name: string ): Promise<void> {
 	setTimeout( () => URL.revokeObjectURL( link.href ), 1000 );
 }
 
-export const imageUrl = ( seed: number, rel: string ) => DEMO ? demoImage( rel ) : `/api/studio/${ seed }/images/${ rel.split( '/' ).map( encodeURIComponent ).join( '/' ) }`;
-export const previewUrl = ( seed: number, id: string, dark = false ) => DEMO ? demoPage( id ) : `/api/studio/${ seed }/preview/${ id }${ dark ? '?dark=1' : '' }`;
+export const imageUrl = ( seed: number, rel: string ) => `/api/studio/${ seed }/images/${ rel.split( '/' ).map( encodeURIComponent ).join( '/' ) }`;
+export const previewUrl = ( seed: number, id: string, dark = false ) => `/api/studio/${ seed }/preview/${ id }${ dark ? '?dark=1' : '' }`;
 export const eventsUrl = () => `/api/events?token=${ encodeURIComponent( token ) }`;
 
 export async function postJson<T,>( url: string, body: unknown ): Promise<T> {

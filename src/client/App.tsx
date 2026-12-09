@@ -9,7 +9,6 @@ import { StepStart } from './pages/StepStart';
 import { ChooseCanvas, ChoosePanel } from './pages/StepChoose';
 import { StepDraw } from './pages/StepDraw';
 import { BuildCanvas, BuildPanel } from './pages/StepBuild';
-import { DEMO } from './demo';
 import { STEPS, loadChosen, saveChosen, stepOf, type Step } from './wizard';
 
 /** Where you are lives in the address: #/ (sites), #/acme (a site), #/acme/81734 (a design run). */
@@ -46,16 +45,9 @@ function Rail( { step, reachable, onPick }: { step: Step; reachable: Step; onPic
 	);
 }
 
-const banner = DEMO && (
-	<div className="bg-ink px-4 py-2 text-center text-sm text-white">
-		<strong>Demo.</strong> The real Bench interface with example designs. Nothing here creates folders or calls Claude; it's replayed. Run Bench on your computer to make your own sites.
-	</div>
-);
-
 function Shell( { report, crumbs, children, lines }: { report: ProjectReport | null; crumbs?: React.ReactNode; children: React.ReactNode; lines: string[] } ) {
 	return (
 		<div className="min-h-screen">
-			{ banner }
 			<header className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-5">
 				<Logo />
 				{ crumbs }
@@ -297,7 +289,7 @@ export function App() {
 		);
 	}
 
-	const auto = stepOf( detail, false, chosen );
+	const auto = stepOf( detail, chosen );
 	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself.
 	const step: Step = view === 4 && auto >= 3 && chosen.length ? 4 : view && view <= auto ? view : ( Math.min( auto, 3 ) as Step );
 	const continueToBuild = async () => {
@@ -320,14 +312,13 @@ export function App() {
 	// A run: steps and the step's panel on the left, the designs large on the right.
 	return (
 		<div className="flex h-screen flex-col">
-			{ banner }
 			<header className="flex items-center gap-3 border-b border-black/5 bg-white/70 px-5 py-3 backdrop-blur">
 				<Logo />
 				{ crumbs }
 				<span className="text-stone-300">/</span>
 				<span className="text-stone-600">Run { seed }</span>
 				<div className="ml-auto flex items-center gap-2">
-					{ detail && ! DEMO && (
+					{ detail && (
 						<button type="button" className="rounded-lg px-3 py-1.5 text-sm text-stone-600 hover:bg-black/5" onClick={ () => void download( `/api/studio/${ detail.record.seed }/export`, `studio-${ detail.record.seed }.zip` ) }>
 							Download run
 						</button>
