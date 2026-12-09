@@ -74,6 +74,7 @@ And on the owner's request in step 6 (never on its own):
 | `cove wp <slug> theme activate <slug>`, `cove wp <slug> rewrite structure /%postname%/` | What the theme's README asks of a local WordPress. |
 | `bash scripts/post-deploy.sh --path=<cove path>`, in `theme/`, with `WP_CLI="cove wp <slug>"` | The theme's own deploy: the site title from `scripts/deploy.json`, then the pages. Run again by **Update pages**. |
 | `cove login <slug> --plain` | A one-time sign-in link for WordPress admin. |
+| Playwright's Chromium (Bench's own), 1200×900, at `https://<slug>.localhost/` (certificate errors ignored: Cove's local authority) or else the picked sketch with outside requests blocked | Writes `theme/screenshot.png`, the only file Bench writes in the theme outside `pick`. After Set up / Update pages, and before a zip. A failure is logged and the old picture kept. |
 
 **Files Bench reads**:
 
