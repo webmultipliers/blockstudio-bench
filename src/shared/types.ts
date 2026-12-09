@@ -49,15 +49,49 @@ export interface Check {
 }
 
 export interface ProjectReport {
-	target: string;
-	themeVersion: string | null;
+	/** Where Bench makes site folders: the folder VS Code has open. */
+	workspace: string;
 	contract: { commit: string; accepts: string };
+	/** Tools this computer needs, each with the command that installs it. */
 	checks: Check[];
 	ready: boolean;
 	/** The agent CLI chosen at launch, or null when none is usable. */
 	agent: { kind: string; display: string } | null;
 	/** Seeds with a job running in this Bench, and the step. */
 	running: Record<number, string>;
+}
+
+export interface SiteSetup {
+	state: 'running' | 'ready' | 'failed';
+	/** The step running now, or the one that failed. */
+	step: string;
+	/** Step ids finished, so a retry starts where it stopped. */
+	done: string[];
+	error?: string;
+}
+
+export interface SiteSummary {
+	name: string;
+	slug: string;
+	/** The site's folder, and the theme and designs folders in it. */
+	dir: string;
+	theme: string;
+	designs: string;
+	created: string;
+	themeTag: string | null;
+	setup: SiteSetup;
+	/** Design runs in designs/. */
+	runs: number;
+	/** A design job is running for this site. */
+	running: boolean;
+}
+
+export interface SiteDetail extends SiteSummary {
+	themeVersion: string | null;
+	/** The theme in this site against the contract. */
+	checks: Check[];
+	ready: boolean;
+	sessions: SessionSummary[];
 }
 
 export interface LockState {
@@ -80,6 +114,8 @@ export interface SessionSummary {
 	lock: LockState | null;
 	/** The site's name from the brief's first line. */
 	title: string;
+	/** The site (slug) whose designs folder holds this run. */
+	site: string | null;
 	error?: string;
 }
 
@@ -101,8 +137,10 @@ export interface StudioDetail {
 	commands: { label: string; command: string }[];
 	/** The owner's change requests per design and Claude's replies. */
 	chat: Record<string, { role: 'you' | 'claude'; text: string; at: string }[]>;
-	/** The theme checkout Bench was started on. */
+	/** The site's theme folder, where Claude Code builds. */
 	target: string;
+	/** The site this run belongs to. */
+	site: { slug: string; name: string; dir: string } | null;
 	/** The site's name, from the first line of the brief. */
 	title: string;
 }

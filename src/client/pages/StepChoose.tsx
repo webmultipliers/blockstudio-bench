@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Candidate, StudioDetail } from '../../shared/types';
 import { imageUrl, postJson } from '../api';
 import { DesignPreview, DeviceToggle, type Device } from '../components/DesignPreview';
-import { Button, StepHeader } from '../components/ui';
+import { Button, CopyBlock, StepHeader } from '../components/ui';
+import { changePrompt, morePrompt, redrawPrompt } from '../prompts';
 import { RollMicroDiagram } from '../components/RollMicroDiagram';
 
 export const nameOf = ( id: string ) => ( id === 'control' ? 'Baseline' : `Design ${ id.slice( 1 ) }` );
@@ -13,7 +14,7 @@ export function statusOf( c: Candidate, criticPicks: string[] ): { text: string;
 		return { text: 'The obvious page, for comparison', tone: 'text-stone-500' };
 	}
 	if ( ! c.measured ) {
-		return { text: 'Drawing…', tone: 'text-stone-500' };
+		return { text: 'Not checked yet', tone: 'text-stone-500' };
 	}
 	if ( c.measured?.result === 'missing' ) {
 		return { text: 'Not drawn', tone: 'text-rose-700' };
@@ -32,8 +33,6 @@ export function statusOf( c: Candidate, criticPicks: string[] ): { text: string;
 
 interface Props {
 	detail: StudioDetail;
-	busy: boolean;
-	canRun: boolean;
 	chosen: string[];
 	setChosen: ( ids: string[] ) => void;
 	focus: string | null;
@@ -42,22 +41,19 @@ interface Props {
 }
 
 /** The left panel of step 3: the list when nothing is open, a design's details and its conversation when one is. */
-export function ChoosePanel( { detail, busy, canRun, chosen, setChosen, focus, setFocus, onContinue }: Props ) {
+export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onContinue }: Props ) {
 	const { record } = detail;
 	const picks = record.critic?.picked ?? [];
 	const [ message, setMessage ] = useState( '' );
+	const [ asked, setAsked ] = useState<string | null>( null );
+	const [ extra, setExtra ] = useState<'redraw' | 'more' | null>( null );
 	const [ error, setError ] = useState<string | null>( null );
-	const act = ( url: string, body: unknown ) => {
-		setError( null );
-		postJson( url, body ).catch( ( e: Error ) => setError( e.message ) );
-	};
 	const failed = record.candidates.filter( ( c ) => ! c.control && c.measured && c.measured.result !== 'pass' );
 	const toggle = ( id: string ) => setChosen( chosen.includes( id ) ? chosen.filter( ( x ) => x !== id ) : [ ...chosen, id ].slice( -2 ) );
 
 	const c = focus ? record.candidates.find( ( x ) => x.id === focus ) : null;
 	if ( c ) {
 		const st = statusOf( c, picks );
-		const chat = detail.chat[ c.id ] ?? [];
 		const usable = ! c.control && c.measured?.result === 'pass';
 		return (
 			<div className="flex h-full flex-col">
@@ -89,32 +85,19 @@ export function ChoosePanel( { detail, busy, canRun, chosen, setChosen, focus, s
 					</ul>
 				) }
 				{ ! c.control && (
-					<div className="mt-6 flex min-h-0 flex-1 flex-col">
-						<p className="text-sm font-semibold">Ask Claude to change it</p>
-						<div className="mt-2 min-h-0 flex-1 space-y-2 overflow-auto">
-							{ chat.length === 0 && <p className="text-sm text-stone-500">For example: “Make the headline bigger and move the button up”, or “Try a warmer background”.</p> }
-							{ chat.map( ( line, i ) => (
-								<div key={ i } className={ `max-w-[90%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap ${ line.role === 'you' ? 'ml-auto bg-accent text-white' : 'bg-paper text-ink' }` }>
-									{ line.text }
-								</div>
-							) ) }
-							{ busy && <div className="w-fit rounded-2xl bg-paper px-3 py-2 text-sm text-stone-500">Claude is working…</div> }
-						</div>
-						<form
-							className="mt-3 flex gap-2"
-							onSubmit={ ( e ) => {
-								e.preventDefault();
-								if ( message.trim() ) {
-									act( `/api/studio/${ record.seed }/revise`, { id: c.id, message } );
-									setMessage( '' );
-								}
-							} }
-						>
-							<input value={ message } onChange={ ( e ) => setMessage( e.target.value ) } disabled={ busy || ! canRun || ! c.measured || c.measured.result === 'missing' } placeholder="Describe a change…" className="min-w-0 flex-1 rounded-lg border-0 px-3 py-2 text-sm ring-1 ring-black/10 focus:ring-2 focus:ring-accent focus:outline-none" />
-							<Button type="submit" disabled={ busy || ! message.trim() }>
-								Send
+					<div className="mt-6">
+						<p className="text-sm font-semibold">Want something changed?</p>
+						<p className="mt-0.5 text-sm text-stone-500">Say it here, then paste the prompt into Claude in VS Code. The picture updates here when Claude is done.</p>
+						<textarea value={ message } onChange={ ( e ) => { setMessage( e.target.value ); setAsked( null ); } } rows={ 3 } placeholder="For example: make the headline bigger and move the button up" className="mt-2 w-full rounded-lg border-0 px-3 py-2 text-sm ring-1 ring-black/10 focus:ring-2 focus:ring-accent focus:outline-none" />
+						{ asked === c.id && message.trim() ? (
+							<div className="mt-2">
+								<CopyBlock text={ changePrompt( detail, c.id, message ) } label="Prompt for Claude" rows={ 10 } />
+							</div>
+						) : (
+							<Button tone="secondary" className="mt-2" disabled={ message.trim().length < 3 } onClick={ () => setAsked( c.id ) }>
+								Make the prompt
 							</Button>
-						</form>
+						) }
 					</div>
 				) }
 				{ error && <p role="alert" className="mt-2 text-sm text-rose-800">{ error }</p> }
@@ -124,7 +107,7 @@ export function ChoosePanel( { detail, busy, canRun, chosen, setChosen, focus, s
 							{ chosen.includes( c.id ) ? '✓ Chosen (click to undo)' : 'Choose this direction' }
 						</Button>
 					) : (
-						! c.control && <p className="text-sm text-stone-500">Fix it by asking Claude for a change above, or redraw it from the list, before choosing it.</p>
+						! c.control && <p className="text-sm text-stone-500">Ask Claude for a change above, or redraw it from the list, before choosing it.</p>
 					) }
 				</div>
 			</div>
@@ -134,25 +117,34 @@ export function ChoosePanel( { detail, busy, canRun, chosen, setChosen, focus, s
 	return (
 		<div className="flex h-full flex-col">
 			<StepHeader n={ 3 } title="Choose a direction">
-				<p>Click a design to see it full size, on desktop and phone, and to ask Claude for changes. Choose one or two to build. The critic's picks are marked ★: the strongest designs that differ most from each other.</p>
+				<p>Click a design to see it full size, on desktop and phone, and to ask for changes. Choose one or two to build. The critic's picks are marked ★: the strongest designs that differ most from each other.</p>
 			</StepHeader>
 			{ record.critic?.apart && <p className="-mt-2 mb-4 rounded-lg bg-accent-soft p-3 text-sm text-indigo-950">{ record.critic.apart }</p> }
 			<div className="space-y-2">
-				{ failed.length > 0 && canRun && (
-					<Button tone="secondary" className="w-full" disabled={ busy } onClick={ () => act( `/api/studio/${ record.seed }/retry`, { ids: failed.map( ( f ) => f.id ) } ) }>
+				{ failed.length > 0 && (
+					<Button tone="secondary" className="w-full" onClick={ () => setExtra( extra === 'redraw' ? null : 'redraw' ) }>
 						↻ Redraw the { failed.length } that failed
 					</Button>
 				) }
-				{ canRun && picks.length < 2 && ! record.candidates.some( ( x ) => x.round > 1 ) && (
-					<Button tone="secondary" className="w-full" disabled={ busy } onClick={ () => act( `/api/studio/${ record.seed }/more`, {} ) }>
-						+ Draw four more
+				{ extra === 'redraw' && <CopyBlock text={ redrawPrompt( detail, failed.map( ( f ) => f.id ) ) } label="Paste into Claude" rows={ 8 } /> }
+				{ ! record.candidates.some( ( x ) => x.round > 1 ) && (
+					<Button
+						tone="secondary"
+						className="w-full"
+						onClick={ () => {
+							setError( null );
+							postJson( `/api/studio/${ record.seed }/round`, {} ).then( () => setExtra( 'more' ), ( e: Error ) => setError( e.message ) );
+						} }
+					>
+						+ Four more designs
 					</Button>
 				) }
+				{ extra === 'more' && <CopyBlock text={ morePrompt( detail ) } label="Paste into Claude" rows={ 6 } /> }
 			</div>
 			{ error && <p role="alert" className="mt-2 text-sm text-rose-800">{ error }</p> }
 			<div className="mt-auto border-t border-black/5 pt-4">
 				<p className="mb-2 text-sm text-stone-600">{ chosen.length ? `Chosen: ${ chosen.map( nameOf ).join( ' and ' ) }` : 'Nothing chosen yet.' }</p>
-				<Button className="w-full" disabled={ ! chosen.length || busy } onClick={ onContinue }>
+				<Button className="w-full" disabled={ ! chosen.length } onClick={ onContinue }>
 					Build with Claude →
 				</Button>
 			</div>
@@ -187,7 +179,7 @@ export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: Stu
 				return (
 					<button key={ c.id } type="button" onClick={ () => setFocus( c.id ) } className={ `group overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ chosen.includes( c.id ) ? 'ring-2 ring-accent' : 'ring-black/5' } ${ c.control ? 'opacity-80' : '' }` }>
 						<div className="aspect-[16/10] overflow-hidden bg-paper">
-							{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : 'Drawing…' }</div> }
+							{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : 'Waiting for Claude…' }</div> }
 						</div>
 						<div className="flex items-center justify-between gap-2 px-4 py-3">
 							<span className="font-semibold">

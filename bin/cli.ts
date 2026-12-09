@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * npx blockstudio-bench [--target DIR] [--port 4173] [--studio DIR ...]
+ * npm start [-- --workspace DIR] [--port 4173]
  *
- * Checks the target theme, then serves Bench on 127.0.0.1 only. If that
+ * Checks this computer's tools, then serves Bench on 127.0.0.1 only. If that
  * address and port cannot be had, it stops: it never falls back to
  * another interface or a random port the developer did not ask for.
  */
@@ -15,32 +15,31 @@ import { serve } from '@hono/node-server';
 import { createApp } from '../src/server/index.js';
 import { preflight } from '../src/server/preflight.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
-import { Orchestrator } from '../src/server/orchestrator.js';
 import { resolveAgent } from '../src/server/runners/cli-adapter.js';
-import { themeCli } from '../src/server/bridge/theme-cli.js';
+import { defaultWorkspace, Sites, THEME_SOURCE } from '../src/server/sites.js';
+import { Workbench } from '../src/server/workbench.js';
 
 const HOST = '127.0.0.1';
 
 const { values } = parseArgs( {
 	options: {
-		target: { type: 'string', default: process.cwd() },
+		workspace: { type: 'string' },
 		port: { type: 'string', default: '4173' },
-		studio: { type: 'string', multiple: true, default: [] },
 		agent: { type: 'string' },
+		'theme-source': { type: 'string' },
 		help: { type: 'boolean', short: 'h', default: false },
 	},
 } );
 
 if ( values.help ) {
-	console.log( `Usage: blockstudio-bench [--target THEME_DIR] [--port 4173] [--studio STUDIO_DIR ...]
+	console.log( `Usage: npm start [-- --workspace DIR] [--port 4173]
 
-  --target   A blockstudio-theme checkout (default: the current folder).
-  --port     Port on 127.0.0.1 (default 4173). Bench stops if it is taken.
-  --studio   A studio folder made with composer design -- --roll --studio=DIR,
-             when it is not in the temp folder. Repeat for more.
-  --agent    claude or codex: the CLI that draws and judges (default: DESIGN_AGENT
-             if set, else claude, else codex). Each runs as its own process in
-             its own studio folder.` );
+  --workspace     Where Bench makes a folder for each site (default: the folder
+                  blockstudio-bench was cloned into, the one VS Code has open).
+  --port          Port on 127.0.0.1 (default 4173). Bench stops if it is taken.
+  --theme-source  Where to get blockstudio-theme (default: its GitHub repository).
+  --agent         claude or codex, only for Bench's own runner (the API). The
+                  usual way is to draw with Claude in VS Code.` );
 	process.exit( 0 );
 }
 
@@ -50,22 +49,19 @@ if ( ! Number.isInteger( port ) || port < 1024 || port > 65535 ) {
 	process.exit( 1 );
 }
 
-const target = path.resolve( values.target! );
-if ( ! fs.existsSync( target ) ) {
-	console.error( `--target ${ target } does not exist.` );
+const workspace = path.resolve( values.workspace ?? defaultWorkspace() );
+if ( ! fs.existsSync( workspace ) || ! fs.statSync( workspace ).isDirectory() ) {
+	console.error( `--workspace ${ workspace } is not a folder.` );
 	process.exit( 1 );
 }
 
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const clientDir = [ path.resolve( here, '../client' ), path.resolve( here, '../dist/client' ) ].find( ( dir ) => fs.existsSync( path.join( dir, 'index.html' ) ) ) ?? null;
 
-const report = await preflight( target );
-console.log( `Blockstudio Bench · theme ${ report.themeVersion ?? '(unknown)' } at ${ target }` );
+const report = await preflight();
+console.log( `Blockstudio Bench · sites in ${ workspace }` );
 for ( const check of report.checks ) {
 	console.log( `  ${ check.ok ? '✓' : check.level === 'error' ? '✗' : '!' } ${ check.label }: ${ check.detail }${ check.ok || ! check.fix ? '' : `\n      ${ check.fix }` }` );
-}
-if ( ! report.ready ) {
-	console.log( '\nThe theme does not meet the contract; Bench opens to show what is missing.' );
 }
 
 if ( values.agent && ! [ 'claude', 'codex' ].includes( values.agent ) ) {
@@ -74,42 +70,36 @@ if ( values.agent && ! [ 'claude', 'codex' ].includes( values.agent ) ) {
 }
 let agent: ReturnType<typeof resolveAgent> = null;
 try {
-	agent = resolveAgent( values.agent );
+	agent = values.agent || process.env.DESIGN_AGENT ? resolveAgent( values.agent ) : null;
 } catch ( error ) {
 	console.error( `DESIGN_AGENT could not be read: ${ ( error as Error ).message }` );
 	process.exit( 1 );
 }
-console.log( agent ? `  ✓ Agent: ${ agent.display }` : `  ! No agent CLI${ values.agent ? ` (${ values.agent } not found)` : '' }: Bench can review studios but not run them. Install claude or codex, or set DESIGN_AGENT.` );
 
 const token = crypto.randomBytes( 24 ).toString( 'base64url' );
 const origin = `http://${ HOST }:${ port }`;
 const redact = makeRedactor( process.env, [ token ] );
 const bus = new EventBus( redact );
-const orchestrator = new Orchestrator( {
-	target,
-	agent,
-	bus,
+const sites = new Sites( {
+	workspace,
+	source: values[ 'theme-source' ] ?? process.env.BENCH_THEME_SOURCE ?? THEME_SOURCE,
 	env: process.env,
-	theme: themeCli( target, process.env, ( line ) => bus.emit( { type: 'log', data: `[theme] ${ line }` } ) ),
+	onStep: ( slug, step, state ) => {
+		bus.emit( { type: 'site', data: { slug, step, state } } );
+		bus.emit( { type: 'log', data: `[${ slug }] ${ state === 'failed' ? '✗ ' : '▸ ' }${ step }` } );
+	},
+	onLine: ( slug, line ) => bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ),
 } );
-const app = createApp( {
-	target,
-	scan: { target, studios: ( values.studio ?? [] ).map( ( dir ) => path.resolve( dir ) ) },
-	bus,
-	orchestrator,
-	agent,
-	token,
-	origin,
-	hosts: [ `${ HOST }:${ port }` ],
-	clientDir,
-} );
+const bench = new Workbench( { sites, agent, bus, env: process.env } );
+bench.watch();
+const app = createApp( { bench, bus, agent, token, origin, hosts: [ `${ HOST }:${ port }` ], clientDir } );
 
 const server = serve( { fetch: app.fetch, hostname: HOST, port }, ( info ) => {
 	if ( info.address !== HOST ) {
 		console.error( `Bound to ${ info.address }, not ${ HOST }. Stopping.` );
 		process.exit( 1 );
 	}
-	console.log( `\nBench: ${ origin }\nSession token (the page holds it already): ${ token }${ clientDir ? '' : '\nThe UI is not built: run npm run build.' }` );
+	console.log( `\n  Bench is running. Open: ${ origin }\n  (Cmd-click the address. Leave this terminal open; Ctrl-C stops Bench.)${ clientDir ? '' : '\n  The UI is not built: run npm run build.' }` );
 } );
 server.on( 'error', ( error: NodeJS.ErrnoException ) => {
 	console.error( error.code === 'EADDRINUSE' ? `${ HOST }:${ port } is in use. Stop what holds it or pass --port.` : `Could not listen on ${ HOST }:${ port }: ${ error.message }` );

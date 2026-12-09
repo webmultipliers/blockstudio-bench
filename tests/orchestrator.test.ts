@@ -32,6 +32,7 @@ function fakeTheme(): ThemeCli {
 			fs.mkdirSync( studio );
 			const ids = [ 't1', 't2', 't3', 't4', 'control', 'critic' ];
 			ids.forEach( ( id ) => fs.mkdirSync( path.join( studio, id ) ) );
+			const out = { ...ok, stdout: `Studio: ${ studio } (seed ${ seed })\n2. Draw. One process per folder.\n` };
 			write( studio, {
 				seed,
 				isolation: designAgent ? 'process' : 'prompt-only',
@@ -39,7 +40,7 @@ function fakeTheme(): ThemeCli {
 				candidates: [ ...[ 't1', 't2', 't3', 't4' ].map( ( id ) => ( { id, round: 1, control: false, roll: { headline: [ 0, 0 ], field: 0.5, type_ratio: 3 } } ) ), { id: 'control', round: 1, control: true } ],
 				picked: null,
 			} );
-			return ok;
+			return out;
 		},
 		refs: async () => ok,
 		render: async ( dir ) => {
@@ -58,7 +59,7 @@ function fakeTheme(): ThemeCli {
 			write( dir, r );
 			return ok;
 		},
-		more: async () => ok,
+		more: async () => ( { ...ok, stdout: 'Second round, four more: t5 t6 t7 t8' } ),
 		pick: async ( dir, id ) => {
 			calls.push( `pick ${ id }` );
 			write( dir, { ...record( dir ), picked: id } );
@@ -127,6 +128,20 @@ describe( 'orchestrator', () => {
 		expect( record.critic.picked ).toEqual( [ 't1', 't2' ] );
 		expect( fs.existsSync( path.join( dir, 'studio.lock' ) ) ).toBe( false );
 		expect( lines.join( '\n' ) ).toMatch( /verdict rejected/ );
+	} );
+
+	it( 'hands a run to the editor: rolls with no agent, keeps the theme\'s steps in STEPS.md', async () => {
+		const orch = make();
+		const { seed, dir } = await orch.roll( { brief: 'Harbour Bakery. Bread at six. Order for pickup.', seed: 50, run: false } );
+		expect( orch.status()[ seed ] ).toBeUndefined();
+		expect( calls ).toEqual( [ 'roll 50 ' ] );
+		const steps = fs.readFileSync( path.join( dir, 'STEPS.md' ), 'utf8' );
+		expect( steps ).toContain( 'Run every command from the theme folder: /nowhere' );
+		expect( steps ).toContain( '## First round' );
+		expect( steps ).toContain( '2. Draw. One process per folder.' );
+		await orch.moreRound( seed, dir );
+		expect( fs.readFileSync( path.join( dir, 'STEPS.md' ), 'utf8' ) ).toMatch( /## First round[\s\S]*## Second round\n\nSecond round, four more/ );
+		expect( fs.existsSync( path.join( dir, 'studio.lock' ) ) ).toBe( false );
 	} );
 
 	it( 'leaves the run unjudged after two bad verdicts', async () => {

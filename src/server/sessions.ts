@@ -1,13 +1,12 @@
 /**
  * Finding studio runs on disk. Bench has no database: a run is a folder
  * `composer design -- --roll` wrote, holding studio.json. Folders are found
- * by name in the temp directories (`design-studio-<seed>`, what the theme
- * writes, and `studio-<seed>`, what the Bench spec named), plus any folder
- * given with --studio at launch, plus the run the theme kept in
- * docs/design/studio.json after a pick.
+ * by name (`design-studio-<seed>`, what the theme writes, and
+ * `studio-<seed>`, what the Bench spec named) in each site's designs/
+ * folder, plus the run each site's theme kept in docs/design/studio.json
+ * after a pick.
  */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { LockState, SessionSummary, StudioRecord } from '../shared/types.js';
 import { ContractError, parseStudio } from './contract.js';
@@ -15,12 +14,18 @@ import { plainDirectory } from './bridge/fs-guard.js';
 
 export const STUDIO_NAME = /^(?:design-)?studio-(\d{1,9})$/;
 
+export interface ScanSite {
+	slug: string;
+	/** Scanned by name for studio folders. */
+	designs: string;
+	/** Its docs/design/studio.json is the kept run. */
+	theme: string;
+}
+
 export interface ScanOptions {
-	target: string;
-	/** Directories whose children are scanned by name. Default: os.tmpdir() and /tmp. */
+	sites: ScanSite[];
+	/** Other directories whose children are scanned by name (tests). */
 	scanDirs?: string[];
-	/** Studio folders named at launch. */
-	studios?: string[];
 }
 
 export interface FoundSession {
@@ -56,7 +61,7 @@ function briefTitle( dir: string ): string {
 	}
 }
 
-function summarise( dir: string, file: string, source: SessionSummary[ 'source' ] ): FoundSession | null {
+function summarise( dir: string, file: string, source: SessionSummary[ 'source' ], site: string | null ): FoundSession | null {
 	let stat: fs.Stats;
 	try {
 		stat = fs.statSync( file );
@@ -74,6 +79,7 @@ function summarise( dir: string, file: string, source: SessionSummary[ 'source' 
 		picked: null,
 		lock: source === 'studio' ? readLock( dir ) : null,
 		title: source === 'studio' ? briefTitle( dir ) : 'Kept in the theme',
+		site,
 	};
 	try {
 		const record = parseStudio( JSON.parse( fs.readFileSync( file, 'utf8' ) ), file );
@@ -96,40 +102,49 @@ function summarise( dir: string, file: string, source: SessionSummary[ 'source' 
 	}
 }
 
+function studioDirs( parent: string ): string[] {
+	let names: string[] = [];
+	try {
+		names = fs.readdirSync( parent );
+	} catch {
+		return [];
+	}
+	return names
+		.filter( ( name ) => STUDIO_NAME.test( name ) )
+		.map( ( name ) => path.join( parent, name ) )
+		.filter( ( dir ) => plainDirectory( dir ) )
+		.map( ( dir ) => fs.realpathSync( dir ) );
+}
+
 export function scanSessions( options: ScanOptions ): FoundSession[] {
-	const scanDirs = options.scanDirs ?? [ ...new Set( [ os.tmpdir(), '/tmp' ] ) ];
-	const dirs = new Set<string>();
-	for ( const parent of scanDirs ) {
-		let names: string[] = [];
-		try {
-			names = fs.readdirSync( parent );
-		} catch {
-			continue;
-		}
-		for ( const name of names ) {
-			const dir = path.join( parent, name );
-			if ( STUDIO_NAME.test( name ) && plainDirectory( dir ) ) {
-				dirs.add( fs.realpathSync( dir ) );
-			}
+	const dirs = new Map<string, string | null>();
+	for ( const parent of options.scanDirs ?? [] ) {
+		for ( const dir of studioDirs( parent ) ) {
+			dirs.set( dir, null );
 		}
 	}
-	for ( const dir of options.studios ?? [] ) {
-		if ( plainDirectory( dir ) ) {
-			dirs.add( fs.realpathSync( dir ) );
+	for ( const site of options.sites ) {
+		for ( const dir of studioDirs( site.designs ) ) {
+			dirs.set( dir, site.slug );
 		}
 	}
 
 	const found: FoundSession[] = [];
-	for ( const dir of dirs ) {
-		const one = summarise( dir, path.join( dir, 'studio.json' ), 'studio' );
+	for ( const [ dir, site ] of dirs ) {
+		const one = summarise( dir, path.join( dir, 'studio.json' ), 'studio', site );
 		if ( one ) {
 			found.push( one );
 		}
 	}
-	const kept = path.join( options.target, 'docs', 'design', 'studio.json' );
-	const keptRun = summarise( path.dirname( kept ), kept, 'kept' );
-	if ( keptRun && ! found.some( ( f ) => f.summary.seed === keptRun.summary.seed ) ) {
-		found.push( keptRun );
+	for ( const site of options.sites ) {
+		const kept = path.join( site.theme, 'docs', 'design', 'studio.json' );
+		if ( ! fs.existsSync( kept ) ) {
+			continue;
+		}
+		const keptRun = summarise( path.dirname( kept ), kept, 'kept', site.slug );
+		if ( keptRun && ! found.some( ( f ) => f.summary.seed === keptRun.summary.seed ) ) {
+			found.push( keptRun );
+		}
 	}
 	return found.sort( ( a, b ) => b.summary.modified.localeCompare( a.summary.modified ) );
 }

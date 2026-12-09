@@ -7,28 +7,34 @@ import { createApp } from '../src/server/index.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { PREVIEW_CSP } from '../src/server/routes/studio.js';
 import type { BenchContext } from '../src/server/context.js';
-import { Orchestrator } from '../src/server/orchestrator.js';
-import type { ThemeCli } from '../src/server/bridge/theme-cli.js';
+import { Sites } from '../src/server/sites.js';
+import { Workbench } from '../src/server/workbench.js';
 
 const fixtures = path.resolve( 'tests/fixtures' );
 const ORIGIN = 'http://127.0.0.1:4173';
 const TOKEN = 'test-token-0123456789';
 let tmp: string;
 let ctx: BenchContext;
+let studioDir: string;
 
 beforeAll( () => {
 	tmp = fs.mkdtempSync( path.join( os.tmpdir(), 'bench-test-' ) );
 	fs.writeFileSync( path.join( tmp, 'secret.txt' ), 'secret' );
-	const theme = path.join( tmp, 'theme' );
+	// A workspace with one site Bench made, holding the fixture run in its designs folder.
+	const site = path.join( tmp, 'acme' );
+	const theme = path.join( site, 'theme' );
+	fs.mkdirSync( path.join( site, 'designs' ), { recursive: true } );
 	fs.mkdirSync( theme );
 	fs.writeFileSync( path.join( theme, 'style.css' ), '/*\n * Theme Name: Starter\n * Version: 0.11.1\n */\n' );
+	fs.writeFileSync( path.join( site, 'bench.json' ), JSON.stringify( { name: 'Acme', slug: 'acme', created: '2026-12-09T00:00:00Z', themeTag: 'v0.11.1', setup: { state: 'ready', step: 'Ready', done: [] } } ) );
+	fs.cpSync( path.join( fixtures, 'design-studio-81734' ), path.join( site, 'designs', 'design-studio-81734' ), { recursive: true } );
+	studioDir = fs.realpathSync( path.join( site, 'designs', 'design-studio-81734' ) );
 	const bus = new EventBus( makeRedactor( {}, [ TOKEN ] ) );
+	const sites = new Sites( { workspace: tmp, source: 'nowhere', env: {}, onStep: () => undefined, onLine: () => undefined } );
 	ctx = {
-		target: theme,
-		scan: { target: theme, scanDirs: [ fixtures ] },
+		bench: new Workbench( { sites, agent: null, bus, env: {} } ),
 		bus,
 		agent: null,
-		orchestrator: new Orchestrator( { target: theme, theme: {} as ThemeCli, agent: null, bus, env: {} } ),
 		token: TOKEN,
 		origin: ORIGIN,
 		hosts: [ '127.0.0.1:4173' ],
@@ -69,7 +75,7 @@ describe( 'reading a studio', () => {
 		expect( detail.record.critic.picked ).toEqual( [ 't1' ] );
 		expect( detail.files.find( ( f: { id: string } ) => f.id === 't1' ).images ).toEqual( { desktop: 't1/desktop.png', phone: 't1/phone.png' } );
 		expect( detail.files.find( ( f: { id: string } ) => f.id === 't4' ).thumb ).toBe( false );
-		expect( detail.commands.map( ( c: { command: string } ) => c.command ) ).toContain( `composer design -- --pick=t1 --studio=${ path.join( fixtures, 'design-studio-81734' ) }` );
+		expect( detail.commands.map( ( c: { command: string } ) => c.command ) ).toContain( `composer design -- --pick=t1 --studio=${ studioDir }` );
 	} );
 	it( 'refuses a seed that is not digits', async () => {
 		expect( ( await call( '/api/studio/81734x' ) ).status ).toBe( 403 );
@@ -125,5 +131,31 @@ describe( 'actions', () => {
 	it( 'refuses picking the control', async () => {
 		const res = await call( '/api/studio/81734/pick', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { id: 'control' } ) } );
 		expect( res.status ).toBe( 403 );
+	} );
+} );
+
+describe( 'sites', () => {
+	it( 'lists the site with its run, and shows the site', async () => {
+		const list = await ( await call( '/api/sites' ) ).json();
+		expect( list ).toEqual( [ expect.objectContaining( { slug: 'acme', name: 'Acme', runs: 1 } ) ] );
+		const site = await ( await call( '/api/sites/acme' ) ).json();
+		expect( site.themeVersion ).toBe( '0.11.1' );
+		expect( site.sessions.map( ( s: { seed: number } ) => s.seed ) ).toEqual( [ 81734 ] );
+		expect( ( await call( '/api/sites/nope' ) ).status ).toBe( 404 );
+	} );
+	it( 'ties a run to its site', async () => {
+		const detail = await ( await call( '/api/studio/81734' ) ).json();
+		expect( detail.site ).toEqual( expect.objectContaining( { slug: 'acme', name: 'Acme' } ) );
+		expect( detail.target ).toMatch( /acme[\\/]theme$/ );
+	} );
+	it( 'wants a site for a new run, and a site that exists', async () => {
+		const post = ( body: unknown ) => call( '/api/studio/roll', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( body ) } );
+		expect( ( await post( { brief: 'Acme makes anvils for roadrunners.' } ) ).status ).toBe( 400 );
+		expect( ( await post( { site: 'nope', brief: 'Acme makes anvils for roadrunners.' } ) ).status ).toBe( 400 );
+		expect( ( await post( { site: 'acme', seed: 81734, brief: 'Acme makes anvils for roadrunners.' } ) ).status ).toBe( 409 );
+	} );
+	it( 'refuses a site name it cannot use', async () => {
+		const res = await call( '/api/sites', { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify( { name: 'x' } ) } );
+		expect( res.status ).toBe( 400 );
 	} );
 } );

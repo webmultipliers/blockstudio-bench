@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ProjectReport, SessionSummary, StudioDetail } from '../shared/types';
+import type { ProjectReport, SiteDetail, SiteSummary, StudioDetail } from '../shared/types';
 import { ApiError, download, getJson, postJson, token } from './api';
 import { Setup } from './components/Setup';
 import { Terminal } from './components/Terminal';
+import { Button, Card } from './components/ui';
 import { useBenchEvents } from './events';
 import { StepBrief } from './pages/StepBrief';
 import { ChooseCanvas, ChoosePanel } from './pages/StepChoose';
@@ -11,15 +12,16 @@ import { BuildCanvas, BuildPanel } from './pages/StepBuild';
 import { DEMO } from './demo';
 import { STEPS, loadChosen, saveChosen, stepOf, type Step } from './wizard';
 
-/** The open run lives in the address (#/81734), so a reload comes back to it. */
-const readSeed = () => {
-	const seed = window.location.hash.split( '/' )[ 1 ];
-	return seed && /^\d+$/.test( seed ) ? Number( seed ) : null;
-};
+/** Where you are lives in the address: #/ (sites), #/acme (a site), #/acme/81734 (a design run). */
+function readRoute(): { site: string | null; seed: number | null } {
+	const [ , site, seed ] = window.location.hash.split( '/' );
+	return { site: site && /^[a-z][a-z0-9-]*$/.test( site ) ? site : null, seed: seed && /^\d+$/.test( seed ) ? Number( seed ) : null };
+}
+const go = ( site?: string, seed?: number ) => ( window.location.hash = site ? ( seed ? `/${ site }/${ seed }` : `/${ site }` ) : '/' );
 
 function Logo() {
 	return (
-		<a href="#" className="flex items-center gap-2.5 font-semibold tracking-tight">
+		<a href="#/" className="flex items-center gap-2.5 font-semibold tracking-tight">
 			<span className="grid h-7 w-7 place-items-center rounded-lg bg-ink text-sm text-white">B</span>
 			Blockstudio Bench
 		</a>
@@ -33,7 +35,7 @@ function Rail( { step, reachable, onPick }: { step: Step; reachable: Step; onPic
 				const state = s.n === step ? 'now' : s.n < step || s.n <= reachable ? 'done' : 'later';
 				return (
 					<li key={ s.n }>
-						<button type="button" disabled={ state === 'later' } onClick={ () => onPick( s.n ) } className={ `flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm ${ state === 'now' ? 'bg-white shadow-sm ring-1 ring-black/5' : '' } disabled:cursor-default` }>
+						<button type="button" disabled={ state === 'later' || s.n === 1 } onClick={ () => onPick( s.n ) } className={ `flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm ${ state === 'now' ? 'bg-white shadow-sm ring-1 ring-black/5' : '' } disabled:cursor-default` }>
 							<span className={ `grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${ state === 'done' ? 'bg-emerald-600 text-white' : state === 'now' ? 'bg-accent text-white' : 'bg-black/5 text-stone-400' }` }>{ state === 'done' ? '✓' : s.n }</span>
 							<span className={ state === 'later' ? 'text-stone-400' : 'font-medium' }>{ s.title }</span>
 						</button>
@@ -44,56 +46,202 @@ function Rail( { step, reachable, onPick }: { step: Step; reachable: Step; onPic
 	);
 }
 
+const banner = DEMO && (
+	<div className="bg-ink px-4 py-2 text-center text-sm text-white">
+		<strong>Demo.</strong> The real Bench interface with example designs. Nothing here creates folders or calls Claude; it's replayed. Run Bench on your computer to make your own sites.
+	</div>
+);
+
+function Shell( { report, crumbs, children, lines }: { report: ProjectReport | null; crumbs?: React.ReactNode; children: React.ReactNode; lines: string[] } ) {
+	return (
+		<div className="min-h-screen">
+			{ banner }
+			<header className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-5">
+				<Logo />
+				{ crumbs }
+				{ report && <span className="ml-auto truncate text-xs text-stone-500">Sites in { report.workspace }</span> }
+			</header>
+			<main className="mx-auto max-w-5xl px-6 pt-4 pb-28">{ children }</main>
+			<Terminal lines={ lines } busy={ false } />
+		</div>
+	);
+}
+
+/** Home: your sites, and a new one. */
+function Home( { report, sites, onCreated }: { report: ProjectReport; sites: SiteSummary[]; onCreated: ( slug: string ) => void } ) {
+	const [ name, setName ] = useState( '' );
+	const [ busy, setBusy ] = useState( false );
+	const [ error, setError ] = useState<string | null>( null );
+	const create = async ( event: React.FormEvent ) => {
+		event.preventDefault();
+		setBusy( true );
+		setError( null );
+		try {
+			onCreated( ( await postJson<{ slug: string }>( '/api/sites', { name } ) ).slug );
+		} catch ( e ) {
+			setError( ( e as Error ).message );
+			setBusy( false );
+		}
+	};
+	return (
+		<>
+			<Setup report={ report } />
+			<div className={ sites.length ? '' : 'pt-10 text-center' }>
+				<h1 className="text-4xl font-semibold tracking-tight">{ sites.length ? 'Your sites' : 'Start a new site' }</h1>
+				{ ! sites.length && <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">Name it and Bench makes its folder next to this one, downloads blockstudio-theme into it and installs what it needs. Then you describe the business and Claude in VS Code draws it.</p> }
+			</div>
+			<form onSubmit={ create } className={ `mt-8 ${ sites.length ? '' : 'mx-auto max-w-lg' }` }>
+				<Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
+					<label className="min-w-0 flex-1">
+						<span className="block text-sm font-semibold">{ sites.length ? 'New site' : 'Site name' }</span>
+						<span className="block text-sm text-stone-500">The business's name. The folder is named after it.</span>
+						<input required minLength={ 2 } maxLength={ 80 } value={ name } onChange={ ( e ) => setName( e.target.value ) } className="mt-2 w-full rounded-lg border-0 bg-white px-3 py-2 text-sm ring-1 ring-black/10 focus:ring-2 focus:ring-accent focus:outline-none" />
+					</label>
+					<Button type="submit" disabled={ busy || ! report.ready || name.trim().length < 2 }>
+						{ busy ? 'Creating…' : 'Create site →' }
+					</Button>
+				</Card>
+				{ error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ error }</p> }
+			</form>
+			{ sites.length > 0 && (
+				<ul className="mt-8 grid gap-4 sm:grid-cols-2">
+					{ sites.map( ( s ) => (
+						<li key={ s.slug }>
+							<button type="button" onClick={ () => go( s.slug ) } className="w-full rounded-2xl bg-white p-5 text-left shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-lg">
+								<p className="text-lg font-semibold">{ s.name }</p>
+								<p className="mt-1 truncate font-mono text-xs text-stone-500">{ s.dir }</p>
+								<p className={ `mt-3 text-sm font-medium ${ s.setup.state === 'failed' ? 'text-rose-700' : s.setup.state === 'running' ? 'text-accent' : 'text-stone-600' }` }>
+									{ s.setup.state === 'running' ? `Setting up: ${ s.setup.step }…` : s.setup.state === 'failed' ? 'Setup stopped: open to retry' : s.runs ? `${ s.runs } design run${ s.runs > 1 ? 's' : '' }` : 'Ready to describe' }
+								</p>
+							</button>
+						</li>
+					) ) }
+				</ul>
+			) }
+		</>
+	);
+}
+
+const SETUP_LIST = [ 'Finding the newest theme version', 'Downloading blockstudio-theme', 'Making it the site\'s theme', 'Installing the theme\'s PHP tools', 'Installing the screenshot tools', 'Installing the browser that takes screenshots', 'Saving a first version with git' ];
+
+/** A site: its setup while it runs, then the brief and its design runs. */
+function SitePage( { site, onRolled }: { site: SiteDetail; onRolled: ( seed: number ) => void } ) {
+	const [ error, setError ] = useState<string | null>( null );
+	if ( site.setup.state !== 'ready' ) {
+		const failed = site.setup.state === 'failed';
+		// Finished: the version lookup once a tag is known, then each step id in order.
+		const at = ( site.themeTag ? 1 : 0 ) + site.setup.done.length;
+		return (
+			<div className="mx-auto max-w-xl">
+				<h1 className="text-3xl font-semibold tracking-tight">{ failed ? `Setting up ${ site.name } stopped` : `Setting up ${ site.name }` }</h1>
+				<p className="mt-2 text-sm text-stone-600">
+					In <code className="font-mono text-xs">{ site.dir }</code>. { failed ? 'Fix what the message says, then try again: finished steps are kept.' : 'A few minutes the first time. You can leave this page; it carries on.' }
+				</p>
+				<Card className="mt-6 p-5">
+					<ol className="space-y-2.5">
+						{ SETUP_LIST.map( ( label, i ) => {
+							const state = i < at ? 'done' : i === at ? ( failed ? 'failed' : 'now' ) : 'later';
+							return (
+								<li key={ label } className="flex items-center gap-3 text-sm">
+									<span className={ `grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${ state === 'done' ? 'bg-emerald-600 text-white' : state === 'now' ? 'animate-pulse bg-accent text-white' : state === 'failed' ? 'bg-rose-600 text-white' : 'bg-black/5 text-stone-400' }` }>{ state === 'done' ? '✓' : state === 'failed' ? '!' : i + 1 }</span>
+									<span className={ state === 'later' ? 'text-stone-400' : 'font-medium' }>{ label }</span>
+								</li>
+							);
+						} ) }
+					</ol>
+					{ failed && (
+						<div className="mt-5 border-t border-black/5 pt-4">
+							<p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ site.setup.error }</p>
+							<Button className="mt-3" onClick={ () => postJson( `/api/sites/${ site.slug }/setup`, {} ).catch( ( e: Error ) => setError( e.message ) ) }>
+								Try again
+							</Button>
+							{ error && <p className="mt-2 text-sm text-rose-800">{ error }</p> }
+						</div>
+					) }
+				</Card>
+			</div>
+		);
+	}
+	const runs = site.sessions.filter( ( s ) => s.source === 'studio' );
+	return (
+		<div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
+			<StepBrief site={ site } onRolled={ onRolled } />
+			<aside className="space-y-6">
+				<div>
+					<h2 className="text-sm font-semibold text-stone-500">Design runs</h2>
+					{ runs.length ? (
+						<ul className="mt-3 divide-y divide-black/5 rounded-2xl bg-white ring-1 ring-black/5">
+							{ runs.map( ( s ) => (
+								<li key={ s.seed }>
+									<button type="button" disabled={ Boolean( s.error ) } onClick={ () => go( site.slug, s.seed ) } className="w-full px-4 py-3 text-left text-sm hover:bg-paper disabled:opacity-50">
+										<span className="block font-medium">Run { s.seed }</span>
+										<span className="text-stone-500">{ s.error ? "can't be read" : `${ s.picked ? 'chosen' : s.judged ? 'ready to choose' : s.measured ? 'drawn' : 'waiting for Claude' } · ${ new Date( s.modified ).toLocaleString() }` }</span>
+									</button>
+								</li>
+							) ) }
+						</ul>
+					) : (
+						<p className="mt-2 text-sm text-stone-500">None yet. Write the brief to start one.</p>
+					) }
+				</div>
+				<div className="rounded-2xl bg-paper p-4 text-sm text-stone-600 ring-1 ring-black/5">
+					<p className="font-semibold text-ink">This site's folder</p>
+					<p className="mt-1 font-mono text-xs break-all">{ site.dir }</p>
+					<p className="mt-2">
+						<code className="font-mono text-xs">theme/</code> is the WordPress theme, <code className="font-mono text-xs">designs/</code> holds the design runs. Theme { site.themeVersion }.
+					</p>
+				</div>
+			</aside>
+		</div>
+	);
+}
+
 export function App() {
+	const [ route, setRoute ] = useState( readRoute );
 	const [ report, setReport ] = useState<ProjectReport | null>( null );
-	const [ sessions, setSessions ] = useState<SessionSummary[]>( [] );
-	const [ seed, setSeed ] = useState( readSeed );
+	const [ sites, setSites ] = useState<SiteSummary[]>( [] );
+	const [ site, setSite ] = useState<SiteDetail | null>( null );
 	const [ detail, setDetail ] = useState<StudioDetail | null>( null );
 	const [ error, setError ] = useState<string | null>( null );
 	const [ chosen, setChosenState ] = useState<string[]>( [] );
 	const [ focus, setFocus ] = useState<string | null>( null );
 	const [ view, setView ] = useState<Step | null>( null );
+	const { site: slug, seed } = route;
 
 	useEffect( () => {
-		const onHash = () => setSeed( readSeed() );
+		const onHash = () => setRoute( readRoute() );
 		window.addEventListener( 'hashchange', onHash );
 		return () => window.removeEventListener( 'hashchange', onHash );
 	}, [] );
 
 	const refresh = useCallback( () => {
 		getJson<ProjectReport>( '/api/project' ).then( setReport, ( e: Error ) => setError( e.message ) );
-		getJson<SessionSummary[]>( '/api/studio/sessions' ).then( setSessions, () => undefined );
-	}, [] );
-	useEffect( refresh, [ refresh ] );
-
-	const load = useCallback( ( s: number | null ) => {
-		if ( s === null ) {
-			setDetail( null );
-			return;
+		getJson<SiteSummary[]>( '/api/sites' ).then( setSites, () => undefined );
+		if ( slug ) {
+			getJson<SiteDetail>( `/api/sites/${ slug }` ).then( setSite, ( e: Error ) => setError( e.message ) );
 		}
-		getJson<StudioDetail>( `/api/studio/${ s }` ).then(
-			( d ) => {
-				setError( null );
-				setDetail( d );
-			},
-			( e: ApiError ) => setError( e.contract ? `This run doesn't match what this version of Bench reads: ${ e.message }` : e.message )
-		);
-	}, [] );
+		if ( seed !== null ) {
+			getJson<StudioDetail>( `/api/studio/${ seed }` ).then(
+				( d ) => {
+					setError( null );
+					setDetail( d );
+				},
+				( e: ApiError ) => setError( e.contract ? `This run doesn't match what this version of Bench reads: ${ e.message }` : e.message )
+			);
+		}
+	}, [ slug, seed ] );
+
 	useEffect( () => {
+		setError( null );
+		setSite( null );
 		setDetail( null );
 		setFocus( null );
 		setView( null );
 		setChosenState( seed === null ? [] : loadChosen( seed ) );
-		load( seed );
-	}, [ seed, load ] );
-
-	const { lines, steps } = useBenchEvents( ( s ) => {
 		refresh();
-		if ( s === null || s === seed ) {
-			load( seed );
-		}
-	} );
-	const running = seed !== null ? steps[ seed ] : undefined;
+	}, [ slug, seed, refresh ] );
+
+	const { lines } = useBenchEvents( () => refresh() );
 	const setChosen = ( ids: string[] ) => {
 		setChosenState( ids );
 		if ( seed !== null ) {
@@ -102,16 +250,39 @@ export function App() {
 	};
 
 	if ( ! token ) {
-		return <p className="p-10">Open Bench from the address it printed in Terminal.</p>;
+		return <p className="p-10">Open Bench from the address it printed in the terminal.</p>;
 	}
 
-	const auto = stepOf( detail, Boolean( running ), chosen );
-	// A change request runs while you look at the design: stay on step 3 for it.
-	const revising = Boolean( running?.step.startsWith( 'Claude is changing' ) );
-	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself.
-	const step: Step = view === 4 && auto >= 3 && chosen.length ? 4 : view && view <= auto ? view : revising ? 3 : ( Math.min( auto, 3 ) as Step );
-	const canRun = Boolean( report?.agent && report.ready );
+	if ( ! slug ) {
+		return (
+			<Shell report={ report } lines={ lines }>
+				{ error && <p role="alert" className="mb-6 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ error }</p> }
+				{ report && <Home report={ report } sites={ sites } onCreated={ ( s ) => go( s ) } /> }
+			</Shell>
+		);
+	}
 
+	const crumbs = (
+		<>
+			<span className="text-stone-300">/</span>
+			<a href={ `#/${ slug }` } className="truncate font-medium">
+				{ site?.name ?? detail?.site?.name ?? slug }
+			</a>
+		</>
+	);
+
+	if ( seed === null ) {
+		return (
+			<Shell report={ report } crumbs={ crumbs } lines={ lines }>
+				{ error && <p role="alert" className="mb-6 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ error }</p> }
+				{ site ? <SitePage site={ site } onRolled={ ( s ) => go( slug, s ) } /> : ! error && <p className="text-stone-500">Loading…</p> }
+			</Shell>
+		);
+	}
+
+	const auto = stepOf( detail, false, chosen );
+	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself.
+	const step: Step = view === 4 && auto >= 3 && chosen.length ? 4 : view && view <= auto ? view : ( Math.min( auto, 3 ) as Step );
 	const continueToBuild = async () => {
 		if ( ! detail ) {
 			return;
@@ -127,91 +298,48 @@ export function App() {
 			setError( ( e as Error ).message );
 		}
 	};
-
-	const banner = DEMO && (
-		<div className="bg-ink px-4 py-2 text-center text-sm text-white">
-			<strong>Demo.</strong> This is the real Bench interface with example designs. Nothing here calls Claude; the drawing is replayed. Run Bench on your computer to design your own site.
-		</div>
-	);
-
-	// Home: one big question, like starting a new project anywhere else.
-	if ( seed === null ) {
-		return (
-			<div className="min-h-screen">
-				{ banner }
-				<header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
-					<Logo />
-					{ report && <span className="text-xs text-stone-500">Theme { report.themeVersion } · { report.target }</span> }
-				</header>
-				<main className="mx-auto max-w-3xl px-6 pt-6 pb-24">
-					
-					{ report && <Setup report={ report } /> }
-					{ error && <p role="alert" className="mb-6 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ error }</p> }
-					{ report && <StepBrief report={ report } onRolled={ ( s ) => ( window.location.hash = `/${ s }` ) } /> }
-					{ sessions.length > 0 && (
-						<section className="mt-12">
-							<h2 className="text-sm font-semibold text-stone-500">Earlier runs</h2>
-							<ul className="mt-3 divide-y divide-black/5 rounded-2xl bg-white ring-1 ring-black/5">
-								{ sessions.map( ( s ) => (
-									<li key={ `${ s.dir }-${ s.seed }` }>
-										<button type="button" disabled={ Boolean( s.error ) } onClick={ () => ( window.location.hash = `/${ s.seed }` ) } className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left text-sm hover:bg-paper disabled:opacity-50">
-											<span className="font-medium">{ s.title || `Run ${ s.seed }` }</span>
-											<span className="text-stone-500">{ s.error ? "can't be read" : `${ s.picked ? 'chosen' : s.judged ? 'ready to choose' : s.measured ? 'drawn' : 'started' } · ${ new Date( s.modified ).toLocaleString() }` }</span>
-										</button>
-									</li>
-								) ) }
-							</ul>
-						</section>
-					) }
-				</main>
-			</div>
-		);
-	}
+	const picked = chosen.length ? chosen : detail?.record.picked ? [ detail.record.picked ] : [];
 
 	// A run: steps and the step's panel on the left, the designs large on the right.
 	return (
 		<div className="flex h-screen flex-col">
 			{ banner }
-			<header className="flex items-center gap-4 border-b border-black/5 bg-white/70 px-5 py-3 backdrop-blur">
+			<header className="flex items-center gap-3 border-b border-black/5 bg-white/70 px-5 py-3 backdrop-blur">
 				<Logo />
+				{ crumbs }
 				<span className="text-stone-300">/</span>
-				<span className="truncate font-medium">{ detail?.title || `Run ${ seed }` }</span>
+				<span className="text-stone-600">Run { seed }</span>
 				<div className="ml-auto flex items-center gap-2">
 					{ detail && ! DEMO && (
 						<button type="button" className="rounded-lg px-3 py-1.5 text-sm text-stone-600 hover:bg-black/5" onClick={ () => void download( `/api/studio/${ detail.record.seed }/export`, `studio-${ detail.record.seed }.zip` ) }>
 							Download run
 						</button>
 					) }
-					<a href="#" className="rounded-lg bg-ink px-3 py-1.5 text-sm font-semibold text-white">
-						+ New site
+					<a href="#/" className="rounded-lg bg-ink px-3 py-1.5 text-sm font-semibold text-white">
+						All sites
 					</a>
 				</div>
 			</header>
 			<div className="flex min-h-0 flex-1">
-				<aside className="flex w-[400px] shrink-0 flex-col gap-6 overflow-auto border-r border-black/5 bg-paper p-5 pb-20">
+				<aside className="flex w-[420px] shrink-0 flex-col gap-6 overflow-auto border-r border-black/5 bg-paper p-5 pb-20">
 					<Rail step={ step } reachable={ auto } onPick={ ( n ) => setView( n ) } />
 					{ error && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ error }</p> }
 					{ detail && (
 						<div className="min-h-0 flex-1">
-							{ step === 2 && <StepDraw detail={ detail } running={ running } canRun={ canRun } /> }
-							{ step === 3 && <ChoosePanel detail={ detail } busy={ Boolean( running ) } canRun={ canRun } chosen={ chosen } setChosen={ setChosen } focus={ focus } setFocus={ setFocus } onContinue={ () => void continueToBuild() } /> }
-							{ step === 4 && <BuildPanel detail={ detail } chosen={ chosen.length ? chosen : detail.record.picked ? [ detail.record.picked ] : [] } onBack={ () => setView( 3 ) } /> }
+							{ step === 2 && <StepDraw detail={ detail } /> }
+							{ step === 3 && <ChoosePanel detail={ detail } chosen={ chosen } setChosen={ setChosen } focus={ focus } setFocus={ setFocus } onContinue={ () => void continueToBuild() } /> }
+							{ step === 4 && <BuildPanel detail={ detail } chosen={ picked } onBack={ () => setView( 3 ) } /> }
 						</div>
 					) }
 				</aside>
 				<main className="min-w-0 flex-1 overflow-auto bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.06)_1px,transparent_0)] [background-size:20px_20px] p-8">
 					{ ! detail && ! error && <p className="text-stone-500">Loading…</p> }
-					{ detail && step === 2 && <DrawCanvas detail={ detail } /> }
+					{ detail && step === 2 && <ChooseCanvas detail={ detail } chosen={ [] } focus={ null } setFocus={ () => undefined } /> }
 					{ detail && step === 3 && <ChooseCanvas detail={ detail } chosen={ chosen } focus={ focus } setFocus={ setFocus } /> }
-					{ detail && step === 4 && <BuildCanvas detail={ detail } chosen={ chosen.length ? chosen : detail.record.picked ? [ detail.record.picked ] : [] } /> }
+					{ detail && step === 4 && <BuildCanvas detail={ detail } chosen={ picked } /> }
 				</main>
 			</div>
-			<Terminal lines={ lines } busy={ Boolean( running ) } />
+			<Terminal lines={ lines } busy={ false } />
 		</div>
 	);
-}
-
-/** While drawing, the canvas shows the designs as they arrive. */
-function DrawCanvas( { detail }: { detail: StudioDetail } ) {
-	return <ChooseCanvas detail={ detail } chosen={ [] } focus={ null } setFocus={ () => undefined } />;
 }
