@@ -15,9 +15,9 @@ implementation of them. When the theme changes one, this file and
 
 ## Commands
 
-All run from the theme root, `shell: false`. Bench runs `--roll`, `--more`
-and `--pick` itself; the agent in the developer's editor runs `npm run studio`
-from the steps in `STEPS.md`.
+All run from the theme root, `shell: false`. Bench runs `--more` and `--pick`
+itself (and `--roll` through its API); the agent in the developer's editor
+runs `--roll` and `npm run studio`, as the site's `CLAUDE.md` says.
 
 | Command | What it does | Writes |
 | --- | --- | --- |
@@ -147,7 +147,9 @@ Bench makes each site at `<workspace>/<slug>/` from a release tag of the theme (
 
 Bench writes nothing into the theme. Into a studio folder it adds only these:
 
-- `STEPS.md`, what `--roll` (and `--more`) printed, under a heading per round, for the agent in the developer's editor.
+- `STEPS.md`, what `--roll` (and `--more`) printed, for the agent in the developer's editor (the agent writes it when it rolls).
+
+Besides run folders, a site's `designs/` holds `brief-<seed>.md`, the brief each run was rolled from.
 - `studio.lock` (`{ pid, startedAt }`), held while it runs something there and removed afterwards.
 - `bench-chat.json`, holding the owner's change requests for each design and the agent's replies.
 - `<id>/thumb.failed.html`, the previous drawing of a design that was redrawn by "Redraw the ones that failed".

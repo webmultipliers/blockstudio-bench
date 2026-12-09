@@ -193,49 +193,100 @@ export const SETUP_STEPS = ( deps: Pick<SetupDeps, 'workspace' | 'source'> ): St
 	];
 };
 
+/** The first line of every CLAUDE.md Bench writes, so it can tell its own from one the owner wrote. */
+export const GUIDE_MARK = '<!-- Written by Blockstudio Bench. It rewrites this file when it starts; put your own notes in theme/. -->';
+
 /**
- * The note an agent in the developer's editor reads first: what this
- * folder is, where to work, and where design runs go so Bench sees them.
+ * The note the agent in the developer's editor reads first: what this
+ * folder is, how to take the brief from the owner in the chat, how to
+ * start and draw a design run where Bench will see it.
  */
 export function siteGuide( name: string, p: ReturnType<typeof sitePaths> ): string {
-	return `# ${ name }
+	return `${ GUIDE_MARK }
+# ${ name }
 
-This folder was made by Blockstudio Bench, which is open in a browser and
-shows what you write here as it happens. Keep to this layout so it can.
+This folder was made by Blockstudio Bench, which is open in the owner's
+browser and shows what you write here as it happens. Keep to this layout
+so it can.
 
 - \`theme/\`: the site's WordPress theme (blockstudio-theme). Read
   \`theme/AGENTS.md\` before changing anything in it, and run the theme's
   commands (\`composer ...\`, \`npm run ...\`) from inside \`theme/\`.
-- \`designs/\`: design runs, one folder each (\`design-studio-<seed>\`).
-  Bench makes a new run when the owner writes the brief; never move or
-  rename one.
+- \`designs/\`: design runs, one folder each (\`design-studio-<seed>\`),
+  and the briefs they were rolled from. Never move or rename a run.
 - \`bench.json\`: Bench's own record. Don't edit it.
 
-## Drawing a design run
+## 1. Take the brief, in the chat
 
-When the owner asks you to draw a run, the run's folder has \`STEPS.md\`:
-the theme's own steps for it. Follow them in order.
+When the owner asks to design the site, get the brief from them in the
+conversation. Ask, in one short message, for what is missing:
+
+- what the business is and who it is for, in two or three sentences;
+- the headline: the one line a visitor should read first;
+- the main action: what a visitor should do (call, book, order…);
+- facts: services, area, hours, prices, anything true the site can say;
+- the voice: how it should sound.
+
+Use their words. Never invent a fact; if something is unknown, leave it
+out. Write it to \`${ p.designs }/brief-<seed>.md\`, starting with
+\`# ${ name }\`, where \`<seed>\` is a random number from 1 to 999999 that no
+folder in \`designs/\` uses yet. Show the owner the brief and let them
+correct it before you roll.
+
+## 2. Roll the run
+
+\`\`\`sh
+cd ${ p.theme }
+composer design -- --roll --brief=${ p.designs }/brief-<seed>.md --seed=<seed> --studio=${ p.designs }/design-studio-<seed>
+\`\`\`
+
+Bench opens the run as soon as the folder appears. The command prints the
+steps of the run; save that output as \`STEPS.md\` in the run folder, then
+follow it in order.
+
+## 3. Draw, measure, judge
 
 - Draw each design in its own folder from that folder's \`PROMPT.md\`,
   and nothing else: don't read the other designs, the theme, or this
-  file's folder while drawing. Use a separate subagent per folder when
-  you can, so the designs stay independent.
-- After drawing, measure: \`cd ${ p.theme } && npm run studio -- render <run folder>\`.
+  file while drawing. Use a separate subagent per folder when you can,
+  so the designs stay independent.
+- Measure: \`npm run studio -- render <run folder>\` (from \`theme/\`).
 - Then the critic (\`critic/PROMPT.md\`), render again, and refine the
   survivors (\`REFINE.md\` in their folders), rendering after each.
-- Never pick a design yourself. The owner chooses in Bench.
+- Tell the owner in one line when the designs are ready to look at in
+  Bench. Never pick a design yourself: the owner chooses in Bench.
 
 ## Changing one design
 
-When the owner asks for a change to one design (\`t1\` to \`t8\`), edit only
-that folder's \`thumb.html\`, keep its idea unless asked otherwise, then
-render the run again.
+When the owner asks for a change to one design (Design 1 is \`t1\`, and so
+on), edit only that folder's \`thumb.html\`, keep its idea unless asked
+otherwise, then render the run again.
 
 ## Building the site
 
 Once the owner has chosen in Bench, the run is kept in
-\`theme/docs/design/studio.json\`. Build from it by \`theme/docs/playbook.md\`.
+\`theme/docs/design/studio.json\`. Build from it by
+\`theme/docs/playbook.md\`, working in \`theme/\`.
 `;
+}
+
+/** Bring a site's CLAUDE.md up to this Bench's words, unless the owner wrote their own. */
+export function refreshGuide( workspace: string, meta: SiteMeta ): void {
+	const p = sitePaths( workspace, meta.slug );
+	const file = path.join( p.root, 'CLAUDE.md' );
+	let current = '';
+	try {
+		current = fs.readFileSync( file, 'utf8' );
+	} catch {
+		// none yet
+	}
+	if ( current && ! current.startsWith( GUIDE_MARK ) && ! current.includes( 'This folder was made by Blockstudio Bench' ) ) {
+		return;
+	}
+	const next = siteGuide( meta.name, p );
+	if ( current !== next ) {
+		fs.writeFileSync( file, next );
+	}
 }
 
 export class Sites {

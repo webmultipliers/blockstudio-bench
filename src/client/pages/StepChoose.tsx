@@ -87,11 +87,11 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 				{ ! c.control && (
 					<div className="mt-6">
 						<p className="text-sm font-semibold">Want something changed?</p>
-						<p className="mt-0.5 text-sm text-stone-500">Say it here, then paste the prompt into Claude in VS Code. The picture updates here when Claude is done.</p>
+						<p className="mt-0.5 text-sm text-stone-500">Tell Claude in the chat, for example “Change design { c.id.slice( 1 ) }: make the headline bigger”. Or type it here for a fuller prompt to paste. The picture updates here when Claude is done.</p>
 						<textarea value={ message } onChange={ ( e ) => { setMessage( e.target.value ); setAsked( null ); } } rows={ 3 } placeholder="For example: make the headline bigger and move the button up" className="mt-2 w-full rounded-lg border-0 px-3 py-2 text-sm ring-1 ring-black/10 focus:ring-2 focus:ring-accent focus:outline-none" />
 						{ asked === c.id && message.trim() ? (
 							<div className="mt-2">
-								<CopyBlock text={ changePrompt( detail, c.id, message ) } label="Prompt for Claude" rows={ 10 } />
+								<CopyBlock text={ changePrompt( detail, c.id, message ) } label="Paste into the chat" rows={ 10 } />
 							</div>
 						) : (
 							<Button tone="secondary" className="mt-2" disabled={ message.trim().length < 3 } onClick={ () => setAsked( c.id ) }>
@@ -126,7 +126,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 						↻ Redraw the { failed.length } that failed
 					</Button>
 				) }
-				{ extra === 'redraw' && <CopyBlock text={ redrawPrompt( detail, failed.map( ( f ) => f.id ) ) } label="Paste into Claude" rows={ 8 } /> }
+				{ extra === 'redraw' && <CopyBlock text={ redrawPrompt( detail, failed.map( ( f ) => f.id ) ) } label="Paste into the chat" rows={ 8 } /> }
 				{ ! record.candidates.some( ( x ) => x.round > 1 ) && (
 					<Button
 						tone="secondary"
@@ -139,7 +139,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 						+ Four more designs
 					</Button>
 				) }
-				{ extra === 'more' && <CopyBlock text={ morePrompt( detail ) } label="Paste into Claude" rows={ 6 } /> }
+				{ extra === 'more' && <CopyBlock text={ morePrompt( detail ) } label="Paste into the chat" rows={ 6 } /> }
 			</div>
 			{ error && <p role="alert" className="mt-2 text-sm text-rose-800">{ error }</p> }
 			<div className="mt-auto border-t border-black/5 pt-4">
@@ -179,7 +179,7 @@ export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: Stu
 				return (
 					<button key={ c.id } type="button" onClick={ () => setFocus( c.id ) } className={ `group overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ chosen.includes( c.id ) ? 'ring-2 ring-accent' : 'ring-black/5' } ${ c.control ? 'opacity-80' : '' }` }>
 						<div className="aspect-[16/10] overflow-hidden bg-paper">
-							{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : 'Waiting for Claude…' }</div> }
+							{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : files.find( ( f ) => f.id === c.id )?.thumb ? 'Drawn, screenshot coming…' : 'Waiting for Claude…' }</div> }
 						</div>
 						<div className="flex items-center justify-between gap-2 px-4 py-3">
 							<span className="font-semibold">

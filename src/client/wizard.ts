@@ -3,8 +3,8 @@ import type { StudioDetail } from '../shared/types';
 export type Step = 1 | 2 | 3 | 4;
 
 export const STEPS: { n: Step; title: string; blurb: string }[] = [
-	{ n: 1, title: 'Describe the site', blurb: 'Paste the brief' },
-	{ n: 2, title: 'Claude draws first screens', blurb: 'Four directions and a baseline' },
+	{ n: 1, title: 'Tell Claude about the site', blurb: 'In the chat panel' },
+	{ n: 2, title: 'Claude draws first screens', blurb: 'Shown here as they land' },
 	{ n: 3, title: 'Choose a direction', blurb: 'Pick one or two' },
 	{ n: 4, title: 'Build it with Claude', blurb: 'Hand off to Claude Code' },
 ];

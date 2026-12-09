@@ -4,7 +4,7 @@
  * open, and points Claude at the site's CLAUDE.md, which says where to
  * write so Bench sees it.
  */
-import type { StudioDetail } from '../shared/types';
+import type { SiteSummary, StudioDetail } from '../shared/types';
 
 const nameOf = ( id: string ) => ( id === 'control' ? 'the baseline' : `design ${ id.slice( 1 ) } (${ id })` );
 
@@ -13,13 +13,15 @@ function where( detail: StudioDetail ) {
 	return { site, run: detail.summary.dir, theme: detail.target, name: detail.site?.name || detail.title || 'this site' };
 }
 
+/** The first message in the chat: Claude reads the site's CLAUDE.md, asks for the brief and starts a run. */
+export function startPrompt( site: Pick<SiteSummary, 'name' | 'dir'> ): string {
+	return `Let's design the site for ${ site.name }. Read ${ site.dir }/CLAUDE.md first, then ask me what you need for the brief and start a design run.`;
+}
+
+/** For a run Claude stopped part-way through, or a chat that was closed. */
 export function drawPrompt( detail: StudioDetail ): string {
 	const w = where( detail );
-	return `Draw the first screens for ${ w.name }.
-
-Read ${ w.site }/CLAUDE.md first. Then follow every step in ${ w.run }/STEPS.md, in order: draw each design from its own PROMPT.md (a separate subagent per folder), measure, run the critic, measure again, and refine the survivors. Run the theme's commands from ${ w.theme }.
-
-Don't pick a design. I choose in Bench.`;
+	return `Carry on with the design run in ${ w.run } for ${ w.name }, from where it stopped. Read ${ w.site }/CLAUDE.md first and follow section 3 (draw, measure, judge). Don't redraw designs that are already drawn, and don't pick one: I choose in Bench.`;
 }
 
 export function redrawPrompt( detail: StudioDetail, ids: string[] ): string {
@@ -39,7 +41,7 @@ Edit only ${ w.run }/${ id }/thumb.html and keep the design's idea unless I said
 
 export function morePrompt( detail: StudioDetail ): string {
 	const w = where( detail );
-	return `Bench has rolled four more starting points in ${ w.run }. Read ${ w.site }/CLAUDE.md, then follow the "Second round" section of ${ w.run }/STEPS.md: draw the new designs, measure, and judge again.`;
+	return `Bench has rolled four more starting points in ${ w.run }. Read ${ w.site }/CLAUDE.md, then draw the new designs (t5 to t8), measure and judge again as its section 3 says. The steps the theme printed for this round are at the end of ${ w.run }/STEPS.md.`;
 }
 
 /** The hand-off: build the real theme from what was chosen. */

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ProjectReport, SiteDetail, SiteSummary, StudioDetail } from '../shared/types';
 import { ApiError, download, getJson, postJson, token } from './api';
 import { Setup } from './components/Setup';
 import { Terminal } from './components/Terminal';
 import { Button, Card } from './components/ui';
 import { useBenchEvents } from './events';
-import { StepBrief } from './pages/StepBrief';
+import { StepStart } from './pages/StepStart';
 import { ChooseCanvas, ChoosePanel } from './pages/StepChoose';
 import { StepDraw } from './pages/StepDraw';
 import { BuildCanvas, BuildPanel } from './pages/StepBuild';
@@ -88,7 +88,7 @@ function Home( { report, sites, onCreated }: { report: ProjectReport; sites: Sit
 			<Setup report={ report } />
 			<div className={ sites.length ? '' : 'pt-10 text-center' }>
 				<h1 className="text-4xl font-semibold tracking-tight">{ sites.length ? 'Your sites' : 'Start a new site' }</h1>
-				{ ! sites.length && <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">Name it and Bench makes its folder next to this one, downloads blockstudio-theme into it and installs what it needs. Then you describe the business and Claude in VS Code draws it.</p> }
+				{ ! sites.length && <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-stone-600">Name it and Bench makes its folder next to this one, downloads blockstudio-theme into it and installs what it needs. Then you tell Claude about the business in VS Code's chat panel, and the designs it draws show up here.</p> }
 			</div>
 			<form onSubmit={ create } className={ `mt-8 ${ sites.length ? '' : 'mx-auto max-w-lg' }` }>
 				<Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-end">
@@ -125,7 +125,7 @@ function Home( { report, sites, onCreated }: { report: ProjectReport; sites: Sit
 const SETUP_LIST = [ 'Finding the newest theme version', 'Downloading blockstudio-theme', 'Making it the site\'s theme', 'Installing the theme\'s PHP tools', 'Installing the screenshot tools', 'Installing the browser that takes screenshots', 'Saving a first version with git' ];
 
 /** A site: its setup while it runs, then the brief and its design runs. */
-function SitePage( { site, onRolled }: { site: SiteDetail; onRolled: ( seed: number ) => void } ) {
+function SitePage( { site }: { site: SiteDetail } ) {
 	const [ error, setError ] = useState<string | null>( null );
 	if ( site.setup.state !== 'ready' ) {
 		const failed = site.setup.state === 'failed';
@@ -165,7 +165,7 @@ function SitePage( { site, onRolled }: { site: SiteDetail; onRolled: ( seed: num
 	const runs = site.sessions.filter( ( s ) => s.source === 'studio' );
 	return (
 		<div className="grid gap-10 lg:grid-cols-[1fr_18rem]">
-			<StepBrief site={ site } onRolled={ onRolled } />
+			<StepStart site={ site } />
 			<aside className="space-y-6">
 				<div>
 					<h2 className="text-sm font-semibold text-stone-500">Design runs</h2>
@@ -181,7 +181,7 @@ function SitePage( { site, onRolled }: { site: SiteDetail; onRolled: ( seed: num
 							) ) }
 						</ul>
 					) : (
-						<p className="mt-2 text-sm text-stone-500">None yet. Write the brief to start one.</p>
+						<p className="mt-2 text-sm text-stone-500">None yet. Claude starts one from the chat.</p>
 					) }
 				</div>
 				<div className="rounded-2xl bg-paper p-4 text-sm text-stone-600 ring-1 ring-black/5">
@@ -207,6 +207,7 @@ export function App() {
 	const [ focus, setFocus ] = useState<string | null>( null );
 	const [ view, setView ] = useState<Step | null>( null );
 	const { site: slug, seed } = route;
+	const known = useRef<{ slug: string; seeds: Set<number> } | null>( null );
 
 	useEffect( () => {
 		const onHash = () => setRoute( readRoute() );
@@ -238,10 +239,26 @@ export function App() {
 		setFocus( null );
 		setView( null );
 		setChosenState( seed === null ? [] : loadChosen( seed ) );
+		known.current = null;
 		refresh();
 	}, [ slug, seed, refresh ] );
 
 	const { lines } = useBenchEvents( () => refresh() );
+
+	// When Claude starts a run while you're on the site's page, open it.
+	useEffect( () => {
+		if ( ! site || seed !== null || site.slug !== slug ) {
+			return;
+		}
+		const seeds = new Set( site.sessions.filter( ( s ) => s.source === 'studio' && ! s.error ).map( ( s ) => s.seed ) );
+		if ( known.current?.slug === slug ) {
+			const fresh = [ ...seeds ].find( ( s ) => ! known.current!.seeds.has( s ) );
+			if ( fresh !== undefined ) {
+				go( slug, fresh );
+			}
+		}
+		known.current = { slug, seeds };
+	}, [ site, slug, seed ] );
 	const setChosen = ( ids: string[] ) => {
 		setChosenState( ids );
 		if ( seed !== null ) {
@@ -275,7 +292,7 @@ export function App() {
 		return (
 			<Shell report={ report } crumbs={ crumbs } lines={ lines }>
 				{ error && <p role="alert" className="mb-6 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">{ error }</p> }
-				{ site ? <SitePage site={ site } onRolled={ ( s ) => go( slug, s ) } /> : ! error && <p className="text-stone-500">Loading…</p> }
+				{ site ? <SitePage site={ site } /> : ! error && <p className="text-stone-500">Loading…</p> }
 			</Shell>
 		);
 	}
