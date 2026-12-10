@@ -14,7 +14,7 @@ touches the theme"; anything not listed there is a violation). When either side 
 | | |
 | --- | --- |
 | Theme | `webmultipliers/blockstudio-theme` |
-| Pinned commit | `c3620831b6c29f5be44ff8bae740a97b62cf1b7a` (v0.15.0, PR #57, 2026-12-10) |
+| Pinned commit | `7710a92a01e6afd2700753bc686cb0639b1b8c5a` (v0.15.0, PR #57, 2026-12-10) |
 | Versions Bench accepts | `>= 0.15.0` and `< 0.16.0` (0.15.0 is the first theme with no design workflow in it), read from the tag a site started from (new sites start from the newest tag in range) |
 | Studio moved from | the theme's `composer design -- --roll/--refs/--more/--pick`, `npm run studio -- render`, `docs/design/brief.md` (0.12.0); removed from the theme in 0.14.0 |
 | Design workflow moved from | the theme's `scripts/design.php` (`composer design`), `scripts/design/`, `scripts/new-project.php`, `design.json`, `docs/playbook.md`, `docs/baseline/`, the design check in `scripts/check.php` (0.14.x); removed from the theme in 0.15.0. Now `site-tools/` in Bench. |
