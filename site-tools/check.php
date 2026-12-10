@@ -61,7 +61,7 @@ $theme = Bench\Tokens\read( "$root/theme.json" );
 
 $seed_file = "$dir/design.json";
 if ( ! is_file( $seed_file ) ) {
-	$fail( $seed_file, 'missing. Every theme has a design seed: run `studio design` (or `studio design --adopt` on an existing site).' );
+	$fail( $seed_file, 'missing. Every theme has a design seed: `studio new-project` writes it when Bench makes the site.' );
 } else {
 	$seed       = (array) $json( $seed_file );
 

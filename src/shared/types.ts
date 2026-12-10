@@ -163,7 +163,7 @@ export interface StudioDetail {
 
 /** What Claude made of the chosen design, read from the site's theme and the run. */
 export interface BuildState {
-	/** The proposal's sketch, `docs/design/<picked>.html` with its `.css`, named after the design picked. */
+	/** The proposal's sketch, the site's `design/<picked>.html` with its `.css`, named after the design picked. */
 	proposal: { name: string; title: string; modified: string } | null;
 	/** The run's PROPOSAL.md: Claude's note to the owner about it, with its questions. */
 	note: string | null;

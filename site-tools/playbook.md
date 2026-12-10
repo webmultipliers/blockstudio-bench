@@ -448,14 +448,60 @@ field of colour, type, the owner's photographs, a pattern, a drawing,
 or none. Methods, section 9, has the rule for each. What stands in until the owner's photographs arrive is drawn
 for this site, from `concept.stands_in`, where the method can draw it,
 and is a designed slot for the photograph where it cannot. The same
-section says how it is made, what can be drawn and the bar it has to
-meet. No check measures that bar: whether
+section says how it is made; what can be drawn and the bar it has to
+meet are below. No check measures that bar: whether
 art is good is a judgement the owner makes at the sketch and again at
 the finished page, and the pull request shows the art in light and dark.
 Run `npm run lighthouse` with the art in place.
 
 Content shown on more than one page (a product range on the home page
 and on its own page) lives once (methods, section 8).
+Living once is not showing twice. When the home page summarises
+something an inner page covers in full, the inner page shows the full
+version and the summary links to it; it does not open with the summary
+and then say the same things again below. Two pages share a block when
+they show the same thing for the same reason (a product range on the
+home page and on the order page), not to fill a page.
+
+#### What can be drawn
+
+The method draws diagrams, not likenesses: a few straight lines, circles
+and arcs on a coarse grid, in one stroke. That is enough for a plan, a
+section, a schedule, a scale or a ruler, a count, a map, a mark, lettering,
+or the business's process as boxes and lines. It is not enough for a
+likeness of a thing: an instrument, a tool, a vehicle, a building, food,
+an animal, a person, a hand. Those are recognised by curves that have to
+be right, and a drawing that gets them almost right looks wrong to the
+people the site is for.
+
+Before drawing, ask of each piece of art:
+
+- **Can it be drawn on the 600 by 400 grid in about a dozen elements,
+  with a ruler and a compass?** A pipe with holes along it, yes; the horn
+  those holes are in, no.
+- **Is it a diagram of the object or a picture of it?** Draw the parts
+  the work is about (the holes, the seams, the layers, the steps) and
+  leave out the outline that says what the whole thing looks like.
+- **Would someone who knows the object wince?** If the answer might be
+  yes, it is not drawn.
+
+When the site's object fails these, it is a photograph owed, not a
+drawing to attempt. Ask the owner for it, and design the slot it will fill: a frame at the photograph's shape, in
+the site's own rules and type, with a caption that says what will be
+there ("Fig. 2: the bench, keys off"). The drawn art then works around
+it: the measures, labels and marks that a diagram can carry. A slot that
+is plainly waiting for a photograph reads as intended; a drawing that
+almost works reads as a mistake.
+
+The bar for a site's art, where it draws any:
+
+- it is a diagram or a mark the method can draw, not a likeness (above);
+- it comes from the site's own idea. A wave, a grid or a dot
+  pattern that would suit any business does not count;
+- it appears in at least two places on the home page, in different forms
+  (a scene in the opening and a small mark on a section; two scenes in
+  one hand);
+- every colour is a token, so it follows the palette and the dark palette.
 
 Blocks the templates already place, so a page never needs them:
 `brand`, `theme-toggle`, `list-intro`, `author-intro`, `category-intro`,
