@@ -30,21 +30,63 @@ function Logo() {
 	);
 }
 
+/** One line icon per step, 24px, drawn in the current colour. */
+const ICONS: Record<Step, React.ReactNode> = {
+	1: <path d="M4 5h16v11H9l-5 4z" />,
+	2: (
+		<>
+			<path d="M4 20l4-1 11-11-3-3L5 16z" />
+			<path d="M14 7l3 3" />
+		</>
+	),
+	3: (
+		<>
+			<rect x="4" y="4" width="7" height="7" rx="1.5" />
+			<rect x="13" y="4" width="7" height="7" rx="1.5" />
+			<rect x="4" y="13" width="7" height="7" rx="1.5" />
+			<path d="M14 16.5l2 2 3.5-4" />
+		</>
+	),
+	4: <path d="M4 12l16-8-6 16-3-6z M11 14l9-10" />,
+	5: (
+		<>
+			<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+			<circle cx="12" cy="12" r="3" />
+		</>
+	),
+	6: (
+		<>
+			<rect x="3" y="4" width="18" height="16" rx="2" />
+			<path d="M3 8h18 M10 11.5v5l4.5-2.5z" />
+		</>
+	),
+};
+
+/** The steps as a full-height icon bar down the left edge, like an app's main navigation. */
 function Rail( { step, reachable, onPick }: { step: Step; reachable: Step; onPick: ( n: Step ) => void } ) {
 	return (
-		<ol className="space-y-0.5">
-			{ STEPS.map( ( s ) => {
-				const state = s.n === step ? 'now' : s.n <= reachable ? 'done' : 'later';
-				return (
-					<li key={ s.n }>
-						<button type="button" disabled={ state === 'later' } aria-current={ state === 'now' ? 'step' : undefined } onClick={ () => onPick( s.n ) } className={ `flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm transition ${ state === 'now' ? 'bg-white shadow-sm ring-1 ring-black/5' : state === 'done' ? 'hover:bg-black/[0.03]' : '' } disabled:cursor-default` }>
-							<span className={ `grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${ state === 'now' ? 'bg-accent text-white' : state === 'done' ? 'bg-emerald-600 text-white' : 'bg-black/5 text-stone-400' }` }>{ state === 'done' ? '✓' : s.n }</span>
-							<span className={ state === 'later' ? 'text-stone-400' : 'font-medium' }>{ s.title }</span>
-						</button>
-					</li>
-				);
-			} ) }
-		</ol>
+		<nav aria-label="Steps" className="flex w-[76px] shrink-0 flex-col items-center gap-1 border-r border-black/5 bg-white py-3">
+			<a href="#/" title="All sites" className="mb-3 grid h-9 w-9 place-items-center rounded-xl bg-ink text-sm font-semibold text-white">
+				B
+			</a>
+			<ol className="flex w-full flex-1 flex-col gap-1 px-2">
+				{ STEPS.map( ( s ) => {
+					const state = s.n === step ? 'now' : s.n <= reachable ? 'done' : 'later';
+					return (
+						<li key={ s.n }>
+							<button type="button" title={ `${ s.n }. ${ s.title }` } disabled={ state === 'later' } aria-current={ state === 'now' ? 'step' : undefined } onClick={ () => onPick( s.n ) } className={ `group relative flex w-full flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition ${ state === 'now' ? 'bg-accent-soft text-accent' : state === 'done' ? 'text-stone-600 hover:bg-black/[0.04] hover:text-ink' : 'text-stone-300' } disabled:cursor-default` }>
+								<svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+									{ ICONS[ s.n ] }
+								</svg>
+								{ s.short }
+								{ state === 'done' && <span className="absolute top-1.5 right-2.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-emerald-600 text-[8px] leading-none text-white">✓</span> }
+								{ state === 'now' && <span className="absolute top-2 bottom-2 -left-2 w-1 rounded-r bg-accent" /> }
+							</button>
+						</li>
+					);
+				} ) }
+			</ol>
+		</nav>
 	);
 }
 
@@ -200,37 +242,39 @@ function SetupPage( { site }: { site: SiteDetail } ) {
 function Workspace( { site, siteName, runs, seed, lines, onDownload, rail, panel, canvas }: { site: string; siteName: string; runs: SessionSummary[]; seed: number | null; lines: string[]; onDownload?: () => void; rail: React.ReactNode; panel: React.ReactNode; canvas: React.ReactNode } ) {
 	const readable = runs.filter( ( r ) => ! r.error );
 	return (
-		<div className="flex h-screen flex-col">
-			<header className="relative z-20 flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3 backdrop-blur">
-				<Logo />
-				<span className="text-stone-300">/</span>
-				<a href={ `#/${ site }` } className="truncate font-medium">
-					{ siteName }
-				</a>
-				{ seed !== null && readable.length > 1 && (
-					<select aria-label="Which designs" value={ seed } onChange={ ( e ) => go( site, Number( e.target.value ) ) } className="ml-1 rounded-lg border-0 bg-black/5 py-1 pr-7 pl-2 text-sm text-stone-700 focus:ring-2 focus:ring-accent">
-						{ readable.map( ( r, i ) => (
-							<option key={ r.seed } value={ r.seed }>
-								{ i === 0 ? 'Latest designs' : 'Earlier designs' } · { new Date( r.modified ).toLocaleDateString( undefined, { month: 'short', day: 'numeric' } ) }
-							</option>
-						) ) }
-					</select>
-				) }
-				<div className="ml-auto flex items-center gap-1">
-					{ onDownload && (
-						<button type="button" className="rounded-lg px-3 py-1.5 text-sm text-stone-600 hover:bg-black/5" onClick={ onDownload }>
-							Download designs
-						</button>
+		<div className="flex h-screen">
+			{ rail }
+			<div className="flex min-w-0 flex-1 flex-col">
+				<header className="relative z-20 flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3 backdrop-blur">
+					<a href="#/" className="text-sm text-stone-500 hover:text-ink">
+						Sites
+					</a>
+					<span className="text-stone-300">/</span>
+					<a href={ `#/${ site }` } className="truncate font-semibold">
+						{ siteName }
+					</a>
+					{ seed !== null && readable.length > 1 && (
+						<select aria-label="Which designs" value={ seed } onChange={ ( e ) => go( site, Number( e.target.value ) ) } className="ml-1 rounded-lg border-0 bg-black/5 py-1 pr-7 pl-2 text-sm text-stone-700 focus:ring-2 focus:ring-accent">
+							{ readable.map( ( r, i ) => (
+								<option key={ r.seed } value={ r.seed }>
+									{ i === 0 ? 'Latest designs' : 'Earlier designs' } · { new Date( r.modified ).toLocaleDateString( undefined, { month: 'short', day: 'numeric' } ) }
+								</option>
+							) ) }
+						</select>
 					) }
-					<Activity lines={ lines } />
+					<div className="ml-auto flex items-center gap-1">
+						{ onDownload && (
+							<button type="button" className="rounded-lg px-3 py-1.5 text-sm text-stone-600 hover:bg-black/5" onClick={ onDownload }>
+								Download designs
+							</button>
+						) }
+						<Activity lines={ lines } />
+					</div>
+				</header>
+				<div className="flex min-h-0 flex-1">
+					<aside className="w-[380px] shrink-0 overflow-auto border-r border-black/5 bg-paper p-6">{ panel }</aside>
+					<main className="min-w-0 flex-1 overflow-auto bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.06)_1px,transparent_0)] [background-size:20px_20px] p-8">{ canvas }</main>
 				</div>
-			</header>
-			<div className="flex min-h-0 flex-1">
-				<aside className="flex w-[400px] shrink-0 flex-col gap-6 overflow-auto border-r border-black/5 bg-paper p-5">
-					{ rail }
-					<div className="min-h-0 flex-1">{ panel }</div>
-				</aside>
-				<main className="min-w-0 flex-1 overflow-auto bg-[radial-gradient(circle_at_1px_1px,rgba(0,0,0,0.06)_1px,transparent_0)] [background-size:20px_20px] p-8">{ canvas }</main>
 			</div>
 		</div>
 	);

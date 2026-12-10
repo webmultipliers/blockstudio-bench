@@ -12,7 +12,7 @@ export function StartPanel( { site }: { site: SiteDetail } ) {
 	const started = site.sessions.some( ( s ) => ! s.error );
 	return (
 		<div>
-			<StepHeader title={ `Tell Claude about ${ site.name }` }>
+			<StepHeader n={ 1 } title={ `Tell Claude about ${ site.name }` }>
 				<p>You talk to Claude in VS Code's chat panel. It asks about the business, writes the brief with you, then starts drawing. Bench follows along and opens the designs as they land.</p>
 			</StepHeader>
 			<ol className="space-y-5">

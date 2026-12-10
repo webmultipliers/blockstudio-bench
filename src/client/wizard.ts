@@ -2,13 +2,13 @@ import type { StudioDetail } from '../shared/types';
 
 export type Step = 1 | 2 | 3 | 4 | 5 | 6;
 
-export const STEPS: { n: Step; title: string; blurb: string }[] = [
-	{ n: 1, title: 'Tell Claude about the site', blurb: 'In the chat panel' },
-	{ n: 2, title: 'Claude draws first screens', blurb: 'Shown here as they land' },
-	{ n: 3, title: 'Choose a direction', blurb: 'Pick one' },
-	{ n: 4, title: 'Hand it to Claude', blurb: 'Claude sketches the proposal' },
-	{ n: 5, title: 'Review the proposal', blurb: 'Answer what Claude asks' },
-	{ n: 6, title: 'Try the site', blurb: 'Run it here, or download it' },
+export const STEPS: { n: Step; title: string; short: string; blurb: string }[] = [
+	{ n: 1, title: 'Tell Claude about the site', short: 'Brief', blurb: 'In the chat panel' },
+	{ n: 2, title: 'Claude draws first screens', short: 'Draw', blurb: 'Shown here as they land' },
+	{ n: 3, title: 'Choose a direction', short: 'Choose', blurb: 'Pick one' },
+	{ n: 4, title: 'Hand it to Claude', short: 'Hand off', blurb: 'Claude sketches the proposal' },
+	{ n: 5, title: 'Review the proposal', short: 'Review', blurb: 'Answer what Claude asks' },
+	{ n: 6, title: 'Try the site', short: 'Try it', blurb: 'Run it here, or download it' },
 ];
 
 /**
