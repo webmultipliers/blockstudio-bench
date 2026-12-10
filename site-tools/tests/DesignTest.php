@@ -273,6 +273,22 @@ final class DesignTest extends TestCase {
 		$this->assertSame( 'bar', Design\part_layout( '<bs:starter-site-header />', 'bs:starter-site-header', 'bar' ) );
 	}
 
+	public function test_the_baseline_is_the_theme_as_it_ships(): void {
+		// baseline.json is Bench's copy of the boilerplate's look. A theme
+		// release that changes its palette, type or home page must change
+		// it here too, or every new site is measured against an old theme.
+		$theme = self::theme();
+		$home  = Design\story( (string) file_get_contents( "$theme/pages/home/index.php" ), 'starter', "$theme/bs-patterns" );
+
+		$now = Design\fingerprint( self::read( 'theme.json' ), $home );
+
+		$this->assertSame(
+			array_intersect_key( self::tool_json( 'baseline.json' ), $now ),
+			$now,
+			'site-tools/baseline.json no longer matches blockstudio-theme: update its palette, families, sizes and home.'
+		);
+	}
+
 	public function test_differs_needs_real_moves_on_each_axis(): void {
 		$baseline = self::tool_json( 'baseline.json' );
 

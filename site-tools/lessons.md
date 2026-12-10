@@ -120,3 +120,7 @@ collections passed only for CC0, public domain or CC BY. Every input is
 recorded in `design/lineage.json`, and `studio check` fails on a
 reference marked to ship, a shipped asset without a credit, or a site
 without its credits page.
+
+**Copy states facts.** No invented social proof, no customer counts
+until there is a source, no filler. A fact the brief does not hold is a
+question for the owner, not a sentence to make up.

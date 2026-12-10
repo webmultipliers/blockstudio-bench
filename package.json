@@ -1,6 +1,6 @@
 {
 	"name": "blockstudio-bench",
-	"version": "0.11.0",
+	"version": "0.11.1",
 	"description": "A localhost companion for blockstudio-theme: makes a folder per site with the theme in it, and shows the designs Claude in VS Code draws there as they land.",
 	"license": "GPL-2.0-or-later",
 	"type": "module",
