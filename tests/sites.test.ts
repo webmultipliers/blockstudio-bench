@@ -155,6 +155,9 @@ describe( 'sites', () => {
 		failOn = null;
 		calls = [];
 		sites.resume( 'harbour-bakery' );
+		// While it retries, the last failure's message is gone.
+		expect( readSite( ws, 'harbour-bakery' )!.setup ).toEqual( expect.objectContaining( { state: 'running' } ) );
+		expect( readSite( ws, 'harbour-bakery' )!.setup.error ).toBeUndefined();
 		await settle( sites, 'harbour-bakery' );
 		saved = readSite( ws, 'harbour-bakery' )!;
 		expect( saved.setup.state ).toBe( 'ready' );

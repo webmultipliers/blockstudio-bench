@@ -135,9 +135,9 @@ export function listSites( workspace: string ): SiteMeta[] {
 		.sort( ( a, b ) => b.created.localeCompare( a.created ) );
 }
 
-export function summaryOf( workspace: string, meta: SiteMeta, runs: number ): SiteSummary {
+export function summaryOf( workspace: string, meta: SiteMeta, runs: number, latest: SiteSummary[ 'latest' ] = null ): SiteSummary {
 	const p = sitePaths( workspace, meta.slug );
-	return { name: meta.name, slug: meta.slug, dir: p.root, theme: p.theme, designs: p.designs, created: meta.created, themeTag: meta.themeTag, setup: meta.setup, runs };
+	return { name: meta.name, slug: meta.slug, dir: p.root, theme: p.theme, designs: p.designs, created: meta.created, themeTag: meta.themeTag, setup: meta.setup, runs, latest };
 }
 
 /** The newest release tag of the theme that this Bench reads. */
@@ -396,6 +396,9 @@ export class Sites {
 		if ( this.busy.has( slug ) ) {
 			throw new SiteError( 'Setup is already running.' );
 		}
+		// A retry starts clean: the last failure's message no longer applies.
+		meta.setup = { state: 'running', step: meta.setup.step, done: meta.setup.done };
+		writeSite( this.workspace, meta );
 		this.start( meta );
 		return meta;
 	}

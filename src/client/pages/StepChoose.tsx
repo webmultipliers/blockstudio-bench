@@ -120,7 +120,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 	return (
 		<div className="flex h-full flex-col">
 			<StepHeader n={ 3 } title="Choose a direction">
-				<p>Click a design to see it full size, on desktop and phone, and to ask for changes. Choose the one to build. The critic's picks are marked ★: the strongest designs that differ most from each other.</p>
+				<p>Click a design to see it full size on desktop and phone, or to ask Claude for changes. Choose the one to build, then press Build. ★ marks the critic's picks: the strongest designs that differ most from each other.</p>
 			</StepHeader>
 			{ record.critic?.apart && <p className="-mt-2 mb-4 rounded-lg bg-accent-soft p-3 text-sm text-indigo-950">{ record.critic.apart }</p> }
 			<div className="space-y-2">
@@ -156,7 +156,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 }
 
 /** The right side of step 3: every design as a card, or the open one live. */
-export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: StudioDetail; chosen: string | null; focus: string | null; setFocus: ( id: string | null ) => void } ) {
+export function ChooseCanvas( { detail, chosen, focus, setFocus, onChoose }: { detail: StudioDetail; chosen: string | null; focus: string | null; setFocus: ( id: string | null ) => void; onChoose?: ( id: string ) => void } ) {
 	const { record, files } = detail;
 	const [ device, setDevice ] = useState<Device>( 'desktop' );
 	const picks = record.critic?.picked ?? [];
@@ -173,25 +173,37 @@ export function ChooseCanvas( { detail, chosen, focus, setFocus }: { detail: Stu
 			</div>
 		);
 	}
-	const order = [ ...record.candidates.filter( ( c ) => picks.includes( c.id ) ), ...record.candidates.filter( ( c ) => ! picks.includes( c.id ) && ! c.control ), ...record.candidates.filter( ( c ) => c.control ) ];
+	const usable = ( c: Candidate ) => ! c.control && c.measured?.result === 'pass';
+	// Best first: the critic's picks, the rest that passed, then those still to fix, the baseline last.
+	const order = [
+		...record.candidates.filter( ( c ) => picks.includes( c.id ) ),
+		...record.candidates.filter( ( c ) => ! picks.includes( c.id ) && ! c.control && ( usable( c ) || ! c.measured ) ),
+		...record.candidates.filter( ( c ) => ! c.control && c.measured && ! usable( c ) ),
+		...record.candidates.filter( ( c ) => c.control ),
+	];
 	return (
 		<div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
 			{ order.map( ( c ) => {
 				const shot = files.find( ( f ) => f.id === c.id )?.images.desktop;
 				const st = statusOf( c, picks );
+				const dim = c.control || ( c.measured && ! usable( c ) );
 				return (
-					<button key={ c.id } type="button" onClick={ () => setFocus( c.id ) } className={ `group overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ chosen === c.id ? 'ring-2 ring-accent' : 'ring-black/5' } ${ c.control ? 'opacity-80' : '' }` }>
-						<div className="aspect-[16/10] overflow-hidden bg-paper">
-							{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : files.find( ( f ) => f.id === c.id )?.thumb ? 'Drawn, screenshot coming…' : 'Waiting for Claude…' }</div> }
-						</div>
-						<div className="flex items-center justify-between gap-2 px-4 py-3">
-							<span className="font-semibold">
-								{ nameOf( c.id ) }
-								{ chosen === c.id && <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-xs text-white">Chosen</span> }
-							</span>
-							<span className={ `text-xs font-medium ${ st.tone }` }>{ st.text }</span>
-						</div>
-					</button>
+					<div key={ c.id } className={ `group relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 transition hover:-translate-y-0.5 hover:shadow-lg ${ chosen === c.id ? 'ring-2 ring-accent' : 'ring-black/5' } ${ dim ? 'opacity-70 hover:opacity-100' : '' }` }>
+						<button type="button" onClick={ () => setFocus( c.id ) } className="block w-full text-left" aria-label={ `Open ${ nameOf( c.id ) }` }>
+							<div className="aspect-video overflow-hidden bg-paper">
+								{ shot ? <img src={ `${ imageUrl( record.seed, shot ) }?v=${ encodeURIComponent( v ) }` } alt="" className="h-full w-full object-cover object-top transition group-hover:scale-[1.01]" /> : <div className={ `flex h-full items-center justify-center text-sm text-stone-400 ${ c.measured ? '' : 'animate-pulse bg-gradient-to-br from-stone-100 to-stone-200' }` }>{ c.measured ? 'Not drawn' : files.find( ( f ) => f.id === c.id )?.thumb ? 'Drawn, screenshot coming…' : 'Waiting for Claude…' }</div> }
+							</div>
+							<div className="flex items-center justify-between gap-2 px-4 py-3">
+								<span className="font-semibold">{ nameOf( c.id ) }</span>
+								<span className={ `text-xs font-medium ${ st.tone }` }>{ st.text }</span>
+							</div>
+						</button>
+						{ onChoose && usable( c ) && (
+							<button type="button" onClick={ () => onChoose( c.id ) } className={ `absolute top-3 right-3 rounded-full px-3 py-1 text-xs font-semibold shadow-sm transition ${ chosen === c.id ? 'bg-accent text-white' : 'bg-white/95 text-ink opacity-0 ring-1 ring-black/10 group-hover:opacity-100 focus:opacity-100' }` }>
+								{ chosen === c.id ? '✓ Chosen' : 'Choose' }
+							</button>
+						) }
+					</div>
 				);
 			} ) }
 		</div>

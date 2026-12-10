@@ -1,7 +1,4 @@
 import { useState } from 'react';
-import { STEPS } from '../wizard';
-
-const STEP_COUNT = STEPS.length;
 
 export function Button( { tone = 'primary', className = '', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'secondary' | 'ghost' } ) {
 	const tones = {
@@ -16,10 +13,11 @@ export function Card( { className = '', children }: { className?: string; childr
 	return <div className={ `rounded-2xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/5 ${ className }` }>{ children }</div>;
 }
 
+/** A step's title in the left panel, under a small "Step n of 6" (the icon bar names steps in one word). */
 export function StepHeader( { n, title, children }: { n: number; title: string; children?: React.ReactNode } ) {
 	return (
 		<header className="mb-6">
-			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step { n } of { STEP_COUNT }</p>
+			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step { n } of 6</p>
 			<h1 className="mt-1 text-2xl font-semibold tracking-tight">{ title }</h1>
 			{ children && <div className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600">{ children }</div> }
 		</header>
