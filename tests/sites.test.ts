@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ProcResult } from '../src/server/bridge/proc.js';
 import { spawnSync } from 'node:child_process';
 import { GUIDE_MARK, listSites, moveLooseSites, namespaceOf, pickTag, readSite, refreshGuide, SETUP_STEPS, Sites, slugify } from '../src/server/sites.js';
+import { siteTool } from '../src/server/bridge/studio-cli.js';
 import { SETUP_LIST } from '../src/shared/types.js';
 import { Workbench } from '../src/server/workbench.js';
 import { EventBus } from '../src/server/stream.js';
 
 const ok = ( stdout = '' ): ProcResult => ( { ok: true, code: 0, timedOut: false, durationMs: 1, stdout, stderr: '' } );
-const LS = [ 'aaa\trefs/tags/v0.10.9', 'bbb\trefs/tags/v0.11.1', 'ccc\trefs/tags/v0.11.3', 'ddd\trefs/tags/v0.15.0', 'eee\trefs/tags/v0.11.10-rc' ].join( '\n' );
+const LS = [ 'aaa\trefs/tags/v0.14.1', 'bbb\trefs/tags/v0.15.0', 'ccc\trefs/tags/v0.15.2', 'ddd\trefs/tags/v0.16.0', 'eee\trefs/tags/v0.15.10-rc' ].join( '\n' );
 
 let ws: string;
 let calls: string[];
@@ -67,9 +68,9 @@ describe( 'sites', () => {
 	} );
 
 	it( 'takes the newest release this Bench reads', () => {
-		expect( pickTag( LS ) ).toBe( 'v0.11.3' );
-		expect( pickTag( 'x\trefs/tags/v0.15.0' ) ).toBeNull();
-		expect( pickTag( LS + '\nfff\trefs/tags/v0.12.0' ) ).toBe( 'v0.12.0' );
+		expect( pickTag( LS ) ).toBe( 'v0.15.2' );
+		expect( pickTag( 'x\trefs/tags/v0.14.1' ) ).toBeNull();
+		expect( pickTag( LS + '\nfff\trefs/tags/v0.15.3' ) ).toBe( 'v0.15.3' );
 	} );
 
 	it( 'makes the folder, pulls the theme at the tag and sets it up', async () => {
@@ -84,13 +85,15 @@ describe( 'sites', () => {
 		expect( guide ).toContain( 'Take the brief, in the chat' );
 		expect( fs.existsSync( path.join( root, 'theme', '.git' ) ) ).toBe( false );
 		expect( calls[ 0 ] ).toBe( 'git ls-remote --tags --refs https://example.test/theme.git' );
-		expect( calls[ 1 ] ).toBe( `git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.11.3 https://example.test/theme.git ${ path.join( root, 'theme' ) }` );
-		expect( calls ).toContain( 'php scripts/new-project.php --name=Quayside Joinery --slug=quayside-joinery --ns=quaysidejoinery' );
+		expect( calls[ 1 ] ).toBe( `git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.15.2 https://example.test/theme.git ${ path.join( root, 'theme' ) }` );
+		expect( calls ).toContain( `php ${ siteTool( 'new-project.php' ) } --site=${ root } --name=Quayside Joinery --slug=quayside-joinery --ns=quaysidejoinery` );
+		expect( guide ).toContain( 'studio check' );
+		expect( guide ).toContain( siteTool( 'playbook.md' ) );
 		expect( calls ).toContain( 'composer update --lock --no-interaction --no-ansi --no-progress' );
 		expect( calls.some( ( c ) => c.startsWith( 'npm ' ) || c.startsWith( 'npx ' ) ) ).toBe( false );
 		const saved = readSite( ws, 'quayside-joinery' )!;
 		expect( saved.setup.state ).toBe( 'ready' );
-		expect( saved.themeTag ).toBe( 'v0.11.3' );
+		expect( saved.themeTag ).toBe( 'v0.15.2' );
 		expect( listSites( ws ).map( ( s ) => s.slug ) ).toEqual( [ 'quayside-joinery' ] );
 	} );
 

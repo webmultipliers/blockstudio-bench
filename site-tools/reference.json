@@ -1,0 +1,14 @@
+{
+	"hero": { "job": "The page's opening: a heading, a line of text and one or two links." },
+	"section": { "job": "A full-width band around other blocks." },
+	"features": { "job": "Up to six short facts in a grid." },
+	"cards": { "job": "Linked teasers, with optional images." },
+	"media": { "job": "An image beside words, rows alternating." },
+	"steps": { "job": "A numbered process." },
+	"gallery": { "job": "Two to six images." },
+	"quote": { "job": "One real quote, attributed." },
+	"faq": { "job": "Questions that open to show their answers." },
+	"cta": { "job": "One ask, centred." },
+	"site-header": { "job": "The brand, the links and an optional action." },
+	"site-footer": { "job": "The brand, the footer links and the copyright line." }
+}

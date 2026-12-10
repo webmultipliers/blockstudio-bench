@@ -49,28 +49,28 @@ export function buildPrompt( detail: StudioDetail, chosen: string ): string {
 	const w = where( detail );
 	return `Build ${ w.name }'s site from the design I chose in Bench.
 
-Work in ${ w.theme }. Read its AGENTS.md and docs/playbook.md first and follow them.
+Work in ${ w.site }. Read its CLAUDE.md first: it names Bench's playbook and the \`studio\` command. Then read the playbook and ${ w.theme }/AGENTS.md, and follow them.
 
-The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ nameOf( chosen ) } (${ w.run }/${ chosen }). Bench recorded the pick in docs/design/studio.json; everything about the design is in that folder.
+The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ nameOf( chosen ) } (${ w.run }/${ chosen }). Bench recorded the pick in ${ w.site }/design/pick.json; everything about the design is in that run folder.
 
 My choice in Bench is my pick, so write one proposal, from that design only:
 1. Look at desktop.png and phone.png in its folder, and read thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.
-2. Write the proposal as the playbook says (concept, tokens, header, home sections, inner pages) and draw its sketch with \`composer design -- --answers=<file> --sketch=${ chosen }\`. Bench shows docs/design/${ chosen }.html to me as soon as it is written.
+2. Write the proposal as the playbook says (concept, tokens, header, home sections, inner pages) as ${ w.site }/design/answers.json, and draw its sketch with \`studio design --answers=design/answers.json --sketch=${ chosen }\`. Bench shows design/${ chosen }.html to me as soon as it is written.
 3. Write ${ w.run }/PROPOSAL.md for me, in plain words: what a visitor sees first, the layout, the home sections, type and imagery, what you assumed, and a "## Questions" section with only what you need from me before building (how people get in touch, missing facts). Bench shows it beside the sketch.
 
-Then ask me those questions here, in one short message. When I've answered and said go ahead, apply it with \`composer design -- --answers=<file>\`, build the blocks and pages it needs, and run \`composer check\` until it passes. Bench then lets me try the site in a local WordPress.`;
+Then ask me those questions here, in one short message. When I've answered and said go ahead, apply it with \`studio design --answers=design/answers.json\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Bench then lets me try the site in a local WordPress.`;
 }
 
 /** Step 5: go ahead with the proposal once the owner has answered Claude's questions. */
 export function approvePrompt( detail: StudioDetail, name: string, answers: string ): string {
 	const w = where( detail );
 	const said = answers.trim();
-	return `Go ahead with the proposal (${ w.theme }/docs/design/${ name }.html) for ${ w.name }.${ said ? `
+	return `Go ahead with the proposal (${ w.site }/design/${ name }.html) for ${ w.name }.${ said ? `
 
 My answers to your questions:
 ${ said }` : '' }
 
-Apply it with \`composer design -- --answers=<its file>\`, build the blocks and pages it needs, and run \`composer check\` until it passes. Commit the work in ${ w.theme } when the check passes, and tell me in one line when it is done.`;
+Read ${ w.site }/CLAUDE.md for the \`studio\` command, then, from ${ w.site }, apply it with \`studio design --answers=<its file>\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Commit the work in ${ w.theme } when the check passes, and tell me in one line when it is done.`;
 }
 
 /** Step 5: change the proposal's sketch before building. */
@@ -81,5 +81,5 @@ export function reviseProposalPrompt( detail: StudioDetail, name: string, change
 What I want:
 ${ change.trim() }
 
-Update its answers file and redraw the sketch with \`composer design -- --answers=<its file> --sketch=${ name }\` (Bench shows ${ w.theme }/docs/design/${ name }.html again when it changes), update ${ w.run }/PROPOSAL.md to match, and tell me in one line what changed. Don't apply it yet.`;
+Update its answers file and redraw the sketch with \`studio design --answers=<its file> --sketch=${ name }\`, from ${ w.site } (Bench shows ${ w.site }/design/${ name }.html again when it changes), update ${ w.run }/PROPOSAL.md to match, and tell me in one line what changed. Don't apply it yet.`;
 }

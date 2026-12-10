@@ -1,0 +1,17 @@
+{
+	"palette": {
+		"base": "#ffffff",
+		"surface": "#f4f4f5",
+		"contrast": "#18181b",
+		"muted": "#52525b",
+		"line": "#e4e4e7",
+		"primary": "#1d4ed8",
+		"on-primary": "#ffffff",
+		"accent": "#b45309"
+	},
+	"families": [ "\"Archivo\", ui-sans-serif, system-ui, sans-serif", "\"Archivo\", ui-sans-serif, system-ui, sans-serif" ],
+	"sizes": [ "0.8766rem", "1.0625rem", "1.3281rem", "1.7554rem", "2.4532rem", "3.8332rem" ],
+	"home": [ "hero:statement", "section:split", "media", "steps", "cards", "faq", "cta" ],
+	"header": "bar",
+	"footer": "compact"
+}

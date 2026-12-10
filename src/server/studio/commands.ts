@@ -2,15 +2,14 @@
  * The design studio: where first screens are drawn before anything about a
  * site is decided, by agents told nothing about how its theme is built.
  *
- * None of it touches a theme until the pick, which writes the two hand-off
- * files CONTRACT.md defines (`docs/design/studio.json`,
- * `docs/design/lineage.json`) and nothing else. What the theme does with
- * them is the theme's business.
+ * None of it touches the site until the pick, which writes two files in
+ * the site's design/ folder (`pick.json`, `lineage.json`) and nothing else.
+ * `studio design` reads them there; the theme never sees them.
  *
  *   roll   a run folder with a roll per candidate, the control and the critic
  *   refs   the owner's files and open-collection objects, rights checked, dealt out
  *   more   a second round of four, once
- *   pick   the owner's choice, carried into the theme
+ *   pick   the owner's choice, recorded in the site's design/ folder
  *   render (render.ts) screenshots, measurements, the contact sheet
  */
 import fs from 'node:fs';
@@ -344,7 +343,7 @@ export async function gatherRefs( studio: string, fetcher: Fetcher = fetchUrl, n
 	return { report, owner: owner.length, accepted: refs.length, refused, warnings };
 }
 
-/** What `pick` hands the theme as docs/design/studio.json (CONTRACT.md, "The hand-off"). */
+/** What `pick` writes as the site's design/pick.json (CONTRACT.md, "The pick"). */
 export interface Handoff {
 	seed: number;
 	picked: string;
@@ -356,28 +355,28 @@ export function handoff( run: { seed: number; made_by?: string }, id: string, at
 	return { seed: run.seed, picked: id, made_by: run.made_by ?? MADE_BY, picked_at: at.toISOString().replace( /\.\d+Z$/, 'Z' ) };
 }
 
-/** The theme beside a Bench site's designs folder: <site>/designs/<run> → <site>/theme. */
-export function themeBeside( studio: string ): string | null {
-	const guess = path.resolve( studio, '..', '..', 'theme' );
-	return fs.existsSync( path.join( guess, 'style.css' ) ) ? guess : null;
+/** The site a Bench run belongs to: <site>/designs/<run> → <site>, when <site>/theme is a theme. */
+export function siteOfRun( studio: string ): string | null {
+	const guess = path.resolve( studio, '..', '..' );
+	return fs.existsSync( path.join( guess, 'theme', 'style.css' ) ) ? guess : null;
 }
 
-/** Record the owner's pick, and carry the run and where its inputs came from into the theme. */
-export function pickStudio( studio: string, id: string, theme: string | null, now = () => new Date() ): string {
+/** Record the owner's pick in the run, and in the site's design/ folder with where its inputs came from. */
+export function pickStudio( studio: string, id: string, site: string | null, now = () => new Date() ): string {
 	const run = readRun( studio );
 	const candidate = run.candidates.find( ( c ) => c.id === id );
 	if ( ! candidate || candidate.control ) {
 		throw new StudioError( `No candidate \`${ id }\` in ${ studio }/studio.json. The control cannot be picked.` );
 	}
-	if ( ! theme || ! fs.existsSync( path.join( theme, 'style.css' ) ) ) {
-		throw new StudioError( `Give the site's theme folder: --theme=DIR${ theme ? ` (no style.css in ${ theme })` : '' }.` );
+	if ( ! site || ! fs.existsSync( path.join( site, 'theme', 'style.css' ) ) ) {
+		throw new StudioError( `Give the site's folder, the one holding theme/: --site=DIR${ site ? ` (no theme/style.css in ${ site })` : '' }.` );
 	}
 	run.picked = id;
 	writeJson( path.join( studio, 'studio.json' ), run );
-	const docs = path.join( theme, 'docs', 'design' );
+	const docs = path.join( site, 'design' );
 	fs.mkdirSync( docs, { recursive: true } );
-	// The theme gets the pick, not the run: the run stays in designs/.
-	writeJson( path.join( docs, 'studio.json' ), handoff( run, id, now() ) );
+	// The site gets the pick, not the run: the run stays in designs/.
+	writeJson( path.join( docs, 'pick.json' ), handoff( run, id, now() ) );
 	const theirs = path.join( studio, 'lineage.json' );
 	if ( fs.existsSync( theirs ) ) {
 		const oursFile = path.join( docs, 'lineage.json' );
@@ -388,7 +387,7 @@ export function pickStudio( studio: string, id: string, theme: string | null, no
 				entries.set( str( entry, 'id' ), entry );
 			}
 		}
-		// The run's record of each input wins, except what the theme decided:
+		// The run's record of each input wins, except what the build decided:
 		// whether the site ships it, and its credit line.
 		for ( const entry of ( readJson<Json>( theirs ).entries as unknown[] ) ?? [] ) {
 			if ( isObject( entry ) && str( entry, 'id' ) ) {
@@ -399,5 +398,5 @@ export function pickStudio( studio: string, id: string, theme: string | null, no
 		writeJson( oursFile, { entries: [ ...entries.values() ] } );
 	}
 	const lineage = fs.existsSync( theirs ) ? ` and where its inputs came from in ${ docs }/lineage.json` : '';
-	return `Picked ${ id }. Handed to the theme as ${ docs }/studio.json${ lineage }.`;
+	return `Picked ${ id }. Recorded in ${ docs }/pick.json${ lineage }.`;
 }

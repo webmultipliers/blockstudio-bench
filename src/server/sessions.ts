@@ -18,8 +18,10 @@ export interface ScanSite {
 	slug: string;
 	/** Scanned by name for studio folders. */
 	designs: string;
-	/** The site's theme folder, watched for the proposal's sketch. */
+	/** The site's theme folder. */
 	theme?: string;
+	/** The site's design folder (design.json, the pick, the sketches), watched for the proposal's sketch. */
+	design?: string;
 }
 
 export interface ScanOptions {

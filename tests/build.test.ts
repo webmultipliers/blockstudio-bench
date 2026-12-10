@@ -19,42 +19,47 @@ import { approvePrompt, buildPrompt } from '../src/client/prompts.js';
 import type { StudioDetail } from '../src/shared/types.js';
 
 let tmp: string;
+/** The site's folder: theme/ beside design/ and designs/. */
+let site: string;
 let theme: string;
+let design: string;
 let run: string;
 
 beforeAll( () => {
 	tmp = fs.mkdtempSync( path.join( os.tmpdir(), 'bench-build-' ) );
-	theme = path.join( tmp, 'theme' );
-	run = path.join( tmp, 'designs', 'design-studio-5' );
-	fs.mkdirSync( path.join( theme, 'docs', 'design' ), { recursive: true } );
+	site = path.join( tmp, 'site' );
+	theme = path.join( site, 'theme' );
+	design = path.join( site, 'design' );
+	run = path.join( site, 'designs', 'design-studio-5' );
+	fs.mkdirSync( design, { recursive: true } );
 	fs.mkdirSync( path.join( theme, 'assets', 'fonts' ), { recursive: true } );
 	fs.mkdirSync( run, { recursive: true } );
 	fs.writeFileSync( path.join( theme, 'assets', 'fonts', 'archivo.woff2' ), Buffer.from( [ 1, 2, 3 ] ) );
-	fs.writeFileSync( path.join( theme, 'docs', 'design', 't3.css' ), "@font-face { font-family: X; src: url('../../assets/fonts/archivo.woff2') format('woff2'); }\n:root { --wp--preset--color--base: #fff; }" );
+	fs.writeFileSync( path.join( design, 't3.css' ), "@font-face { font-family: X; src: url('../theme/assets/fonts/archivo.woff2') format('woff2'); }\n:root { --wp--preset--color--base: #fff; }" );
 	fs.writeFileSync(
-		path.join( theme, 'docs', 'design', 't3.html' ),
-		'<!doctype html><html><head><title>Proposal A: Ash &amp; Tallow</title><link rel="stylesheet" href="t3.css"></head><body><img src="../../assets/fonts/archivo.woff2"><a href="#x">x</a><img src="https://example.com/x.png"></body></html>'
+		path.join( design, 't3.html' ),
+		'<!doctype html><html><head><title>Proposal A: Ash &amp; Tallow</title><link rel="stylesheet" href="t3.css"></head><body><img src="../theme/assets/fonts/archivo.woff2"><a href="#x">x</a><img src="https://example.com/x.png"></body></html>'
 	);
 	// A sketch for a design the owner did not pick is not shown.
-	fs.writeFileSync( path.join( theme, 'docs', 'design', 't4.css' ), '' );
-	fs.writeFileSync( path.join( theme, 'docs', 'design', 't4.html' ), '<title>Other</title>' );
+	fs.writeFileSync( path.join( design, 't4.css' ), '' );
+	fs.writeFileSync( path.join( design, 't4.html' ), '<title>Other</title>' );
 	fs.writeFileSync( path.join( run, 'PROPOSAL.md' ), '# Proposal A\n\n## Questions\n\n- How do people get in touch?\n' );
-	fs.writeFileSync( path.join( theme, 'design.json' ), '{"status":"new"}' );
+	fs.writeFileSync( path.join( design, 'design.json' ), '{"status":"new"}' );
 } );
 
 afterAll( () => fs.rmSync( tmp, { recursive: true, force: true } ) );
 
 describe( 'buildState', () => {
 	it( 'finds the sketch of the picked design only, the note, and whether it is applied', () => {
-		const state = buildState( theme, run, 't3' );
+		const state = buildState( site, run, 't3' );
 		expect( state.proposal ).toMatchObject( { name: 't3', title: 'Proposal A: Ash & Tallow' } );
-		expect( buildState( theme, run, null ).proposal ).toBeNull();
-		expect( buildState( theme, run, 't5' ).proposal ).toBeNull();
+		expect( buildState( site, run, null ).proposal ).toBeNull();
+		expect( buildState( site, run, 't5' ).proposal ).toBeNull();
 		expect( state.note ).toContain( 'How do people get in touch?' );
 		expect( state.applied ).toBe( false );
-		fs.writeFileSync( path.join( theme, 'design.json' ), '{"status":"set"}' );
-		expect( buildState( theme, run, 't3' ).applied ).toBe( true );
-		fs.writeFileSync( path.join( theme, 'design.json' ), '{"status":"new"}' );
+		fs.writeFileSync( path.join( design, 'design.json' ), '{"status":"set"}' );
+		expect( buildState( site, run, 't3' ).applied ).toBe( true );
+		fs.writeFileSync( path.join( design, 'design.json' ), '{"status":"new"}' );
 	} );
 
 	it( 'is empty for a theme with no proposals yet', () => {
@@ -65,8 +70,8 @@ describe( 'buildState', () => {
 } );
 
 describe( 'sketchPage', () => {
-	it( 'inlines the stylesheet and the files it points at inside the theme', () => {
-		const html = sketchPage( theme, 't3' )!;
+	it( 'inlines the stylesheet and the files it points at inside the site, the theme\'s fonts included', () => {
+		const html = sketchPage( site, 't3' )!;
 		expect( html ).not.toContain( '<link' );
 		expect( html ).toContain( '--wp--preset--color--base' );
 		expect( html ).toContain( 'url("data:font/woff2;base64,AQID")' );
@@ -75,30 +80,33 @@ describe( 'sketchPage', () => {
 		expect( html ).toContain( 'https://example.com/x.png' );
 	} );
 
-	it( 'never reads outside the theme', () => {
+	it( 'never reads outside the site', () => {
 		fs.writeFileSync( path.join( tmp, 'secret.txt' ), 'secret' );
-		fs.writeFileSync( path.join( theme, 'docs', 'design', 'b.css' ), "body { background: url('../../../secret.txt'); }" );
-		fs.writeFileSync( path.join( theme, 'docs', 'design', 'b.html' ), '<link rel="stylesheet" href="../../../secret.css"><link rel="stylesheet" href="b.css"><img src="../../../secret.txt">' );
-		const html = sketchPage( theme, 'b' )!;
+		fs.writeFileSync( path.join( design, 'b.css' ), "body { background: url('../../secret.txt'); }" );
+		fs.writeFileSync( path.join( design, 'b.html' ), '<link rel="stylesheet" href="../../secret.css"><link rel="stylesheet" href="b.css"><img src="../../secret.txt">' );
+		const html = sketchPage( site, 'b' )!;
 		expect( html ).not.toContain( 'c2VjcmV0' );
-		expect( html ).toContain( '../../../secret.css' );
-		expect( sketchPage( theme, '../t3' ) ).toBeNull();
-		expect( sketchPage( theme, 'missing' ) ).toBeNull();
+		expect( html ).toContain( '../../secret.css' );
+		expect( sketchPage( site, '../t3' ) ).toBeNull();
+		expect( sketchPage( site, 'missing' ) ).toBeNull();
 	} );
 } );
 
 describe( 'readiness', () => {
-	it( "passes when the theme's check does, and lists what it finds when it fails", async () => {
-		const site = path.join( tmp, 'ready' );
-		fs.mkdirSync( path.join( site, 'scripts' ), { recursive: true } );
-		const check = path.join( site, 'scripts', 'check.php' );
-		fs.writeFileSync( check, '<?php fwrite( STDERR, "pages/about: [write: ...] left\\nhome: no opening of its own\\n2 problem(s).\\n" ); exit( 1 );' );
-		expect( await readiness( site, process.env ) ).toEqual( {
+	it( "passes when the theme's check and the design check do, and lists what each finds when it fails", async () => {
+		const ready = path.join( tmp, 'ready' );
+		fs.mkdirSync( path.join( ready, 'theme', 'scripts' ), { recursive: true } );
+		const check = path.join( ready, 'theme', 'scripts', 'check.php' );
+		const designCheck = path.join( tmp, 'design-check.php' );
+		fs.writeFileSync( check, '<?php fwrite( STDERR, "pages/about/index.php: places x\\n1 problem(s).\\n" ); exit( 1 );' );
+		fs.writeFileSync( designCheck, '<?php fwrite( STDERR, "theme/pages/about/index.php: still has [write: ...]\\ndesign/design.json: no opening of its own\\n\\n2 design problem(s).\\n" ); exit( 1 );' );
+		expect( await readiness( ready, process.env, designCheck ) ).toEqual( {
 			passed: false,
-			problems: [ 'pages/about: [write: ...] left', 'home: no opening of its own' ],
+			problems: [ 'theme/pages/about/index.php: places x', 'theme/pages/about/index.php: still has [write: ...]', 'design/design.json: no opening of its own' ],
 		} );
 		fs.writeFileSync( check, '<?php echo "ok\\n";' );
-		expect( await readiness( site, process.env ) ).toEqual( { passed: true, problems: [] } );
+		fs.writeFileSync( designCheck, '<?php echo "ok\\n";' );
+		expect( await readiness( ready, process.env, designCheck ) ).toEqual( { passed: true, problems: [] } );
 	} );
 } );
 
@@ -170,30 +178,29 @@ describe( 'screenshot.png', () => {
 	};
 
 	it( 'finds the sketch of the picked design only', () => {
-		const design = path.join( theme, 'docs', 'design' );
-		expect( pickedSketch( theme ) ).toBeNull();
-		fs.writeFileSync( path.join( design, 'studio.json' ), '{"picked":"../x"}' );
-		expect( pickedSketch( theme ) ).toBeNull();
-		fs.writeFileSync( path.join( design, 'studio.json' ), '{"seed":1,"picked":"t3"}' );
-		expect( pickedSketch( theme ) ).toContain( '--wp--preset--color--base' );
+		expect( pickedSketch( site ) ).toBeNull();
+		fs.writeFileSync( path.join( design, 'pick.json' ), '{"picked":"../x"}' );
+		expect( pickedSketch( site ) ).toBeNull();
+		fs.writeFileSync( path.join( design, 'pick.json' ), '{"seed":1,"picked":"t3"}' );
+		expect( pickedSketch( site ) ).toContain( '--wp--preset--color--base' );
 	} );
 
 	it( 'does nothing without a site or a sketch', async () => {
 		const bare = path.join( tmp, 'no-shot' );
 		fs.mkdirSync( bare );
 		expect( await takeScreenshot( bare, null ) ).toBeNull();
-		expect( fs.existsSync( path.join( bare, 'screenshot.png' ) ) ).toBe( false );
+		expect( fs.existsSync( path.join( bare, 'theme', 'screenshot.png' ) ) ).toBe( false );
 	} );
 
 	it.runIf( screenshotBrowser() || process.env.CI )( 'takes 1200×900 from the site, or else the sketch', async () => {
-		expect( await takeScreenshot( theme, null ) ).toBe( 'sketch' );
+		expect( await takeScreenshot( site, null ) ).toBe( 'sketch' );
 		expect( size( path.join( theme, 'screenshot.png' ) ) ).toEqual( { width: 1200, height: 900 } );
 		const server = http.createServer( ( _req, res ) => res.end( '<h1 style="height:3000px">Home</h1>' ) );
 		await new Promise<void>( ( done ) => server.listen( 0, '127.0.0.1', done ) );
 		try {
 			const { port } = server.address() as { port: number };
 			fs.rmSync( path.join( theme, 'screenshot.png' ) );
-			expect( await takeScreenshot( theme, `http://127.0.0.1:${ port }/` ) ).toBe( 'site' );
+			expect( await takeScreenshot( site, `http://127.0.0.1:${ port }/` ) ).toBe( 'site' );
 			expect( size( path.join( theme, 'screenshot.png' ) ) ).toEqual( { width: 1200, height: 900 } );
 		} finally {
 			server.close();

@@ -5,8 +5,9 @@
  *
  *   <workspace>/<slug>/
  *     bench.json   what Bench knows: the name, the theme version, setup state
- *     theme/       blockstudio-theme at a release tag, made a new project
- *     designs/     studio folders (the theme refuses one inside itself)
+ *     theme/       blockstudio-theme at a release tag, renamed for the site
+ *     design/      the site's design: design.json, the pick, the sketches
+ *     designs/     studio runs (never inside the theme)
  *
  * Setup is a list of steps that each run one command; a failed step can be
  * run again from where it stopped. Nothing here uses a shell.
@@ -16,7 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTRACT, compareVersions, versionAccepted } from './contract.js';
 import { runProcess, type ProcResult } from './bridge/proc.js';
-import { studioCommand } from './bridge/studio-cli.js';
+import { siteTool, studioCommand } from './bridge/studio-cli.js';
 import type { SiteSetup, SiteSummary } from '../shared/types.js';
 
 export const THEME_SOURCE = 'https://github.com/webmultipliers/blockstudio-theme.git';
@@ -100,7 +101,7 @@ export function sitePaths( workspace: string, slug: string ) {
 		throw new SiteError( 'Not a site name Bench made.' );
 	}
 	const root = path.join( workspace, slug );
-	return { root, meta: path.join( root, 'bench.json' ), theme: path.join( root, 'theme' ), designs: path.join( root, 'designs' ) };
+	return { root, meta: path.join( root, 'bench.json' ), theme: path.join( root, 'theme' ), design: path.join( root, 'design' ), designs: path.join( root, 'designs' ) };
 }
 
 export function readSite( workspace: string, slug: string ): SiteMeta | null {
@@ -189,7 +190,7 @@ export const SETUP_STEPS = ( deps: Pick<SetupDeps, 'workspace' | 'source'> ): St
 		{
 			id: 'name',
 			label: ( meta ) => `Making it ${ meta.name }'s theme`,
-			run: ( meta, x ) => x( 'php', [ 'scripts/new-project.php', `--name=${ meta.name }`, `--slug=${ meta.slug }`, `--ns=${ namespaceOf( meta.slug ) }` ], p( meta ).theme, 60_000 ),
+			run: ( meta, x ) => x( 'php', [ siteTool( 'new-project.php' ), `--site=${ p( meta ).root }`, `--name=${ meta.name }`, `--slug=${ meta.slug }`, `--ns=${ namespaceOf( meta.slug ) }` ], p( meta ).root, 60_000 ),
 		},
 		{
 			id: 'composer',
@@ -226,7 +227,7 @@ export const GUIDE_MARK = '<!-- Written by Blockstudio Bench. It rewrites this f
  * folder is, how to take the brief from the owner in the chat, how to
  * start and draw a design run where Bench will see it.
  */
-export function siteGuide( name: string, p: ReturnType<typeof sitePaths>, studio: string = studioCommand() ): string {
+export function siteGuide( name: string, p: ReturnType<typeof sitePaths>, studio: string = studioCommand(), playbook: string = siteTool( 'playbook.md' ) ): string {
 	return `${ GUIDE_MARK }
 # ${ name }
 
@@ -236,7 +237,11 @@ so it can.
 
 - \`theme/\`: the site's WordPress theme (blockstudio-theme). Read
   \`theme/AGENTS.md\` before changing anything in it, and run the theme's
-  commands (\`composer ...\`) from inside \`theme/\`.
+  commands (\`composer ...\`) from inside \`theme/\`. Nothing about how
+  the site was designed goes in it.
+- \`design/\`: the site's design. \`design.json\` (what the site is
+  about and how it is put together), the owner's pick (\`pick.json\`,
+  \`lineage.json\`), the proposal's answers file and its sketch.
 - \`designs/\`: design runs, one folder each (\`design-studio-<seed>\`),
   and the briefs they were rolled from. Never move or rename a run.
 - \`bench.json\`: Bench's own record. Don't edit it.
@@ -313,16 +318,21 @@ otherwise, then \`studio render --studio=<run folder>\`.
 ## Building the site
 
 Once the owner has chosen in Bench, the pick is recorded in
-\`theme/docs/design/studio.json\`; the designs themselves stay in the run
-folder. Build from them by \`theme/docs/playbook.md\`, working in
-\`theme/\`. The owner's choice in Bench is their pick: write one proposal,
-from that design only, and name its sketch after the design
-(\`composer design -- --answers=<file> --sketch=t3\` for \`t3\`). Bench
-shows \`theme/docs/design/<that id>.html\` as it lands, and beside it the
-run's \`PROPOSAL.md\`: write there, in plain words, what the proposal is,
-what you assumed, and a \`## Questions\` section with only what you need
-from the owner to build. Once it is applied (\`design.json\` \`status: "set"\`), Bench lets
-the owner run the site in a local WordPress and download the theme as a zip.
+\`design/pick.json\`; the designs themselves stay in the run folder.
+Build from them by Bench's playbook, \`${ playbook }\`, from this folder.
+The owner's choice in Bench is their pick: write one proposal, from that
+design only, as an answers file in \`design/\`, and draw its sketch, named
+after the design (\`studio design --answers=design/answers.json
+--sketch=t3\` for \`t3\`). Bench shows \`design/<that id>.html\` as it
+lands, and beside it the run's \`PROPOSAL.md\`: write there, in plain
+words, what the proposal is, what you assumed, and a \`## Questions\`
+section with only what you need from the owner to build. Once they say
+yes, \`studio design --answers=design/answers.json\` applies it
+(\`design/design.json\` \`status: "set"\`). Build the blocks and pages it
+needs in \`theme/\`, and run \`studio check\` (the theme's own check, then
+the design against \`design/design.json\`) until it passes. Then Bench
+lets the owner run the site in a local WordPress and download the theme
+as a zip.
 `;
 }
 
