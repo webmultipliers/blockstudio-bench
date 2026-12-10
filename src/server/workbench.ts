@@ -5,10 +5,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { SiteSummary } from '../shared/types.js';
+import type { LatestRun, SiteSummary } from '../shared/types.js';
 import { studioCli } from './bridge/studio-cli.js';
 import { Orchestrator, type OrchestratorDeps } from './orchestrator.js';
-import { scanSessions, type ScanOptions } from './sessions.js';
+import { scanSessions, type FoundSession, type ScanOptions } from './sessions.js';
 import { listSites, readSite, sitePaths, summaryOf, SiteError, type Sites } from './sites.js';
 import type { EventBus } from './stream.js';
 
@@ -66,7 +66,7 @@ export class Workbench {
 		const runs = scanSessions( this.scan() );
 		return listSites( this.workspace ).map( ( meta ) => {
 			const mine = runs.filter( ( r ) => r.summary.site === meta.slug );
-			return summaryOf( this.workspace, meta, mine.length );
+			return summaryOf( this.workspace, meta, mine.length, latestRun( mine ) );
 		} );
 	}
 
@@ -130,4 +130,22 @@ export class Workbench {
 		timer.unref();
 		return () => clearInterval( timer );
 	}
+}
+
+/** The newest readable run of a site (runs come newest first), for its card on the sites list. */
+export function latestRun( runs: FoundSession[] ): LatestRun | null {
+	const found = runs.find( ( r ) => r.record );
+	if ( ! found?.record ) {
+		return null;
+	}
+	const { record, summary } = found;
+	const drawn = record.candidates.filter( ( c ) => ! c.control && fs.existsSync( path.join( summary.dir, c.id, 'desktop.png' ) ) ).map( ( c ) => c.id );
+	const first = [ record.picked, ...( record.critic?.picked ?? [] ), ...drawn ].find( ( id ): id is string => Boolean( id && drawn.includes( id ) ) );
+	const measured = record.candidates.length > 0 && record.candidates.every( ( c ) => c.measured );
+	return {
+		seed: record.seed,
+		stage: record.picked ? 'picked' : measured ? 'choose' : 'drawing',
+		picked: record.picked,
+		cover: first ? `${ first }/desktop.png` : null,
+	};
 }

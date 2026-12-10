@@ -58,7 +58,7 @@ Each site folder looks like this:
   designs/     one folder per design run
 ```
 
-Your sites are listed on Bench's start page. Closing Bench loses nothing: everything is in those folders.
+Your sites are listed on Bench's start page, each with a picture of its latest designs and what comes next; clicking one opens it at the step it is on. Every step of a site has the same layout: the six steps and what to do on the left, the designs, sketch or site large on the right. **Activity** at the top right shows what Bench has run (setup, the pick, Cove, the zip). Closing Bench loses nothing: everything is in those folders.
 
 | Flag (after `npm start --`) | Default | |
 | --- | --- | --- |

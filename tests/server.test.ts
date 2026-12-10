@@ -142,6 +142,13 @@ describe( 'sites', () => {
 		expect( site.sessions.map( ( s: { seed: number } ) => s.seed ) ).toEqual( [ 81734 ] );
 		expect( ( await call( '/api/sites/nope' ) ).status ).toBe( 404 );
 	} );
+	it( "gives each site's card its newest designs: where they stand and a drawn picture", async () => {
+		const [ acme ] = await ( await call( '/api/sites' ) ).json();
+		expect( acme.latest.seed ).toBe( 81734 );
+		expect( [ 'choose', 'picked' ] ).toContain( acme.latest.stage );
+		// The pick when there is one, else the critic's first pick; never the baseline or one not drawn.
+		expect( acme.latest.cover ).toBe( `${ acme.latest.picked ?? 't1' }/desktop.png` );
+	} );
 	it( 'ties a run to its site', async () => {
 		const detail = await ( await call( '/api/studio/81734' ) ).json();
 		expect( detail.site ).toEqual( expect.objectContaining( { slug: 'acme', name: 'Acme' } ) );

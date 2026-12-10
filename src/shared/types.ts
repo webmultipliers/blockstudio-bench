@@ -91,6 +91,17 @@ export interface SiteSummary {
 	setup: SiteSetup;
 	/** Design runs in designs/. */
 	runs: number;
+	/** The newest readable run, for the sites list: where it stands and a picture of it. */
+	latest: LatestRun | null;
+}
+
+export interface LatestRun {
+	seed: number;
+	/** drawing: Claude is still drawing; choose: all drawn, nothing picked; picked: handed to Claude. */
+	stage: 'drawing' | 'choose' | 'picked';
+	picked: string | null;
+	/** A desktop screenshot in the run (`t1/desktop.png`): the pick, else the critic's first pick, else the first drawn. */
+	cover: string | null;
 }
 
 export interface SiteDetail extends SiteSummary {

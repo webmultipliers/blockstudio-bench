@@ -45,4 +45,6 @@ export const loadChosen = ( seed: number ): string | null => {
 		return null;
 	}
 };
+/** Whether this browser has made (or undone) a choice on this run. */
+export const hasChosen = ( seed: number ): boolean => localStorage.getItem( key( seed ) ) !== null;
 export const saveChosen = ( seed: number, id: string | null ) => localStorage.setItem( key( seed ), JSON.stringify( id ) );
