@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gatherRefs, moreStudio, pickStudio, readRun, rollStudio, StudioError, themeBeside } from '../src/server/studio/commands.js';
+import { gatherRefs, moreStudio, pickStudio, readRun, rollStudio, siteOfRun, StudioError } from '../src/server/studio/commands.js';
 import { studioPrompt } from '../src/server/studio/prompts.js';
 import { boardWarnings, deal, licenceVerdict, ownerProblems, refFromRecord, refProblems } from '../src/server/studio/refs.js';
 import { roll, ROLL_AXES } from '../src/server/studio/roll.js';
@@ -188,24 +188,25 @@ describe( 'the commands', () => {
 		expect( fetched.filter( ( u ) => ! u.includes( '/objects/2' ) ) ).toEqual( [] );
 	} );
 
-	it( 'carries the pick into the theme beside the designs folder, never the control', async () => {
+	it( 'records the pick in the site\'s design folder, never the theme, never the control', async () => {
 		const { studio } = rollHere();
 		fs.writeFileSync( path.join( studio, 'lineage.json' ), JSON.stringify( { entries: [ { id: 'r1', kind: 'reference', ships: false } ] } ) );
-		expect( themeBeside( studio ) ).toBe( path.join( site, 'theme' ) );
-		expect( () => pickStudio( studio, 'control', themeBeside( studio ) ) ).toThrow( /control cannot be picked/ );
-		pickStudio( studio, 't2', themeBeside( studio ) );
-		// The theme gets the pick only; the run stays in designs/ with its pick recorded.
-		const kept = JSON.parse( fs.readFileSync( path.join( site, 'theme', 'docs', 'design', 'studio.json' ), 'utf8' ) );
+		expect( siteOfRun( studio ) ).toBe( site );
+		expect( () => pickStudio( studio, 'control', siteOfRun( studio ) ) ).toThrow( /control cannot be picked/ );
+		pickStudio( studio, 't2', siteOfRun( studio ) );
+		// The site gets the pick only; the run stays in designs/ with its pick recorded.
+		expect( fs.existsSync( path.join( site, 'theme', 'docs', 'design' ) ) ).toBe( false );
+		const kept = JSON.parse( fs.readFileSync( path.join( site, 'design', 'pick.json' ), 'utf8' ) );
 		expect( Object.keys( kept ).sort() ).toEqual( [ 'made_by', 'picked', 'picked_at', 'seed' ] );
 		expect( [ kept.seed, kept.picked, kept.made_by ] ).toEqual( [ 42, 't2', 'blockstudio-bench 0.5.0' ] );
 		expect( kept.picked_at ).toMatch( /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/ );
 		expect( readRun( studio ).picked ).toBe( 't2' );
-		const handed = path.join( site, 'theme', 'docs', 'design', 'lineage.json' );
+		const handed = path.join( site, 'design', 'lineage.json' );
 		expect( JSON.parse( fs.readFileSync( handed, 'utf8' ) ).entries ).toHaveLength( 1 );
-		// What the theme decided about an input survives a second pick.
+		// What the build decided about an input survives a second pick.
 		fs.writeFileSync( handed, JSON.stringify( { entries: [ { id: 'own-1', kind: 'owner', ships: true, credit: 'Photo: the owner.' }, { id: 'r1', kind: 'reference', ships: false } ] } ) );
 		fs.writeFileSync( path.join( studio, 'lineage.json' ), JSON.stringify( { entries: [ { id: 'own-1', kind: 'owner', ships: false, what: 'the shop' }, { id: 'r1', kind: 'reference', ships: false, title: 'A jug' } ] } ) );
-		pickStudio( studio, 't1', themeBeside( studio ) );
+		pickStudio( studio, 't1', siteOfRun( studio ) );
 		const after = JSON.parse( fs.readFileSync( handed, 'utf8' ) ).entries;
 		expect( after ).toEqual( [ { id: 'own-1', kind: 'owner', ships: true, what: 'the shop', credit: 'Photo: the owner.' }, { id: 'r1', kind: 'reference', ships: false, title: 'A jug' } ] );
 	} );

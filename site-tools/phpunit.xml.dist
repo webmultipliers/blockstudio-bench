@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!--
+	Unit tests for the site tools (`composer test` in site-tools/). Set
+	BENCH_THEME to a blockstudio-theme checkout for the tests that read a
+	theme; CI checks one out.
+-->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="tests/bootstrap.php"
+	colors="true"
+	failOnWarning="true"
+	failOnRisky="true"
+	cacheDirectory=".phpunit.cache"
+>
+	<testsuites>
+		<testsuite name="site-tools">
+			<directory>tests</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

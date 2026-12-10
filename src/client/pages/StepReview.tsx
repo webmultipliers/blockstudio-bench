@@ -55,7 +55,7 @@ export function ReviewPanel( { detail, onBack }: { detail: StudioDetail; onBack:
 					{ asked === 'go' && (
 						<div className="mt-3">
 							<CopyBlock text={ approvePrompt( detail, name, answers ) } label="Paste into the Claude chat panel" rows={ 12 } />
-							<p className="mt-2 text-xs text-stone-500">Claude applies it, builds the blocks and pages and runs the theme's checks. Bench moves to step 6 as soon as the design is applied, so you can try the site while Claude finishes.</p>
+							<p className="mt-2 text-xs text-stone-500">Claude applies it, builds the blocks and pages and runs the site checks. Bench moves to step 6 as soon as the design is applied, so you can try the site while Claude finishes.</p>
 						</div>
 					) }
 				</li>

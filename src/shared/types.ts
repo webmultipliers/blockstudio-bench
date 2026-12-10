@@ -167,9 +167,9 @@ export interface BuildState {
 	proposal: { name: string; title: string; modified: string } | null;
 	/** The run's PROPOSAL.md: Claude's note to the owner about it, with its questions. */
 	note: string | null;
-	/** The theme's design.json says a proposal was applied (`status: "set"`). */
+	/** The site's design/design.json says a proposal was applied (`status: "set"`). */
 	applied: boolean;
-	/** Once applied: whether the theme's own check passes, and what it still finds. Null before. */
+	/** Once applied: whether the site check (the theme's, then the design's) passes, and what it still finds. Null before. */
 	ready: { passed: boolean; problems: string[] } | null;
 }
 

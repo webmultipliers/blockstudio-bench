@@ -37,3 +37,23 @@ jobs:
         env:
           BENCH_INTEGRATION: '1'
           COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
+  # The PHP design tools (site-tools/): unit tests and the lifecycle of a
+  # site, against the theme's main branch.
+  site-tools:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: webmultipliers/blockstudio-theme
+          path: theme-checkout
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer
+      - run: composer install --no-interaction --no-progress
+        working-directory: site-tools
+      - run: composer test
+        working-directory: site-tools
+        env:
+          BENCH_THEME: ${{ github.workspace }}/theme-checkout

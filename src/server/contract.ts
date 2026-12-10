@@ -11,9 +11,9 @@
 import type { Candidate, StudioRecord } from '../shared/types.js';
 
 export const CONTRACT = {
-	commit: '965150be71d40162c579e0fcdedaa981819de843',
-	min: '0.11.0',
-	below: '0.15.0',
+	commit: '7710a92a01e6afd2700753bc686cb0639b1b8c5a',
+	min: '0.15.0',
+	below: '0.16.0',
 	/** schema_version values Bench reads. The theme emits none yet. */
 	schemaVersions: [] as string[],
 } as const;

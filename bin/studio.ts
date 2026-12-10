@@ -1,23 +1,34 @@
 #!/usr/bin/env node
 /**
- * Bench's design studio, from the command line. The site's CLAUDE.md gives
- * the full command; Bench runs the same one.
+ * Bench's command line: the design studio, and the site tools that take a
+ * picked design into the site's theme. The site's CLAUDE.md gives the full
+ * command; Bench runs the same one.
  *
  *   studio.js roll   --brief=FILE --studio=DIR [--seed=N]
  *   studio.js refs   --studio=DIR
  *   studio.js render --studio=DIR
  *   studio.js more   --studio=DIR
- *   studio.js pick   --studio=DIR --id=tN [--theme=DIR]
+ *   studio.js pick   --studio=DIR --id=tN [--site=DIR]
+ *
+ *   studio.js design [--site=DIR] --answers=FILE [--sketch=ID] | --apply | --prune | --credits
+ *   studio.js check  [--site=DIR]
+ *   studio.js new-project --site=DIR --name=NAME --slug=SLUG --ns=NS
+ *
+ * The last three run Bench's PHP tools (site-tools/) on a site's folder:
+ * the one holding theme/ and design/. Without --site they work on the
+ * folder they are typed in, or the site around it. `check` runs the
+ * theme's own scripts/check.php first, then the design check.
  *
  * DESIGN_AGENT, when set, is the command that starts a headless agent in a
  * folder; the steps then print one line per designer and the run is
  * recorded as `isolation: "process"`.
  */
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { defaultEnv, gatherRefs, moreStudio, pickStudio, rollStudio, StudioError, themeBeside } from '../src/server/studio/commands.js';
+import { defaultEnv, gatherRefs, moreStudio, pickStudio, rollStudio, siteOfRun, StudioError } from '../src/server/studio/commands.js';
 
 const here = path.dirname( fileURLToPath( import.meta.url ) );
 const root = [ path.resolve( here, '..' ), path.resolve( here, '../..' ) ].find( ( dir ) => fs.existsSync( path.join( dir, 'package.json' ) ) )!;
@@ -30,12 +41,44 @@ const USAGE = `Usage, from any folder:
   ${ env.command } refs   --studio=DIR
   ${ env.command } render --studio=DIR
   ${ env.command } more   --studio=DIR
-  ${ env.command } pick   --studio=DIR --id=tN [--theme=DIR]`;
+  ${ env.command } pick   --studio=DIR --id=tN [--site=DIR]
+From a site's folder (or with --site=DIR):
+  ${ env.command } design --answers=FILE [--sketch=ID] | --apply | --prune | --credits | --help
+  ${ env.command } check
+  ${ env.command } new-project --site=DIR --name=NAME --slug=SLUG --ns=NS`;
 
 const [ command, ...rest ] = process.argv.slice( 2 );
+
+/** Run one of the PHP site tools with the arguments as typed, and exit with its code. */
+function php( tool: string, args: string[] ): number {
+	const r = spawnSync( 'php', [ path.join( root, 'site-tools', tool ), ...args ], { stdio: 'inherit' } );
+	if ( r.error ) {
+		console.error( `php could not run: ${ r.error.message }` );
+		return 1;
+	}
+	return r.status ?? 1;
+}
+
+/** The site's folder from --site, the folder typed in, or the one around a theme/ typed in. */
+function siteFrom( args: string[] ): string {
+	const given = args.find( ( a ) => a.startsWith( '--site=' ) );
+	const from = path.resolve( given ? given.slice( 7 ) : process.cwd() );
+	return fs.existsSync( path.join( from, 'theme', 'style.css' ) ) ? from : path.dirname( from );
+}
+
+if ( command === 'design' || command === 'new-project' ) {
+	process.exit( php( command === 'design' ? 'design.php' : 'new-project.php', rest ) );
+}
+if ( command === 'check' ) {
+	const site = siteFrom( rest );
+	const theme = spawnSync( 'php', [ 'scripts/check.php' ], { cwd: path.join( site, 'theme' ), stdio: 'inherit' } );
+	const design = php( 'check.php', [ `--site=${ site }` ] );
+	process.exit( theme.status === 0 && design === 0 ? 0 : 1 );
+}
+
 const { values } = parseArgs( {
 	args: rest,
-	options: { brief: { type: 'string' }, studio: { type: 'string' }, seed: { type: 'string' }, id: { type: 'string' }, theme: { type: 'string' } },
+	options: { brief: { type: 'string' }, studio: { type: 'string' }, seed: { type: 'string' }, id: { type: 'string' }, site: { type: 'string' } },
 	allowPositionals: false,
 } );
 const studio = values.studio ? path.resolve( values.studio ) : '';
@@ -60,7 +103,7 @@ try {
 			process.stdout.write( moreStudio( studio, env ).steps );
 			break;
 		case 'pick':
-			console.log( pickStudio( studio, values.id ?? '', values.theme ? path.resolve( values.theme ) : themeBeside( studio ) ) );
+			console.log( pickStudio( studio, values.id ?? '', values.site ? path.resolve( values.site ) : siteOfRun( studio ) ) );
 			break;
 		default:
 			console.error( USAGE );

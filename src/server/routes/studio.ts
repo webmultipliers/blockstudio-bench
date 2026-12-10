@@ -162,10 +162,10 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 			target: site ? sitePaths( ctx.bench.workspace, site.slug ).theme : '',
 			site: site ? { slug: site.slug, name: site.name, dir: sitePaths( ctx.bench.workspace, site.slug ).root } : null,
 			title: siteTitle( dir ) || site?.name || '',
-			build: site ? buildState( sitePaths( ctx.bench.workspace, site.slug ).theme, dir, found.record!.picked ) : null,
+			build: site ? buildState( sitePaths( ctx.bench.workspace, site.slug ).root, dir, found.record!.picked ) : null,
 		};
 		if ( detail.build?.applied && site ) {
-			detail.build.ready = await readiness( detail.target, process.env );
+			detail.build.ready = await readiness( sitePaths( ctx.bench.workspace, site.slug ).root, process.env );
 		}
 		return c.json( detail );
 	} );
@@ -200,7 +200,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		} );
 	} );
 
-	// A proposal's sketch from the site's theme, made self-contained and shown like a candidate: sandboxed, no scripts.
+	// A proposal's sketch from the site's design/ folder, made self-contained and shown like a candidate: sandboxed, no scripts.
 	app.get( '/:seed/sketch/:name', ( c ) => {
 		const found = session( ctx, c );
 		const name = c.req.param( 'name' );
@@ -214,7 +214,7 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 		if ( ! found.summary.site ) {
 			throw new NotFound( 'That run is not in a site Bench made.' );
 		}
-		const html = sketchPage( sitePaths( ctx.bench.workspace, found.summary.site ).theme, name );
+		const html = sketchPage( sitePaths( ctx.bench.workspace, found.summary.site ).root, name );
 		if ( html === null ) {
 			throw new NotFound( `No sketch ${ name }` );
 		}

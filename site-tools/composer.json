@@ -1,0 +1,14 @@
+{
+	"name": "webmultipliers/blockstudio-bench-site-tools",
+	"description": "Bench's PHP tools for a site's theme: new-project, design and the design check. Only the tests need Composer.",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.2"
+	},
+	"require-dev": {
+		"phpunit/phpunit": "^11.5"
+	},
+	"scripts": {
+		"test": "phpunit"
+	}
+}

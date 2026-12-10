@@ -58,7 +58,7 @@ export class Orchestrator {
 		}
 	}
 
-	/** The owner's pick, handed to the theme as docs/design/studio.json and lineage.json. */
+	/** The owner's pick, recorded in the site's design/pick.json (and lineage.json). */
 	async pick( seed: number, dir: string, id: string ): Promise<void> {
 		const record = this.read( dir );
 		if ( ! record.candidates.some( ( c ) => c.id === id && ! c.control ) ) {
@@ -70,7 +70,7 @@ export class Orchestrator {
 			if ( ! result.ok ) {
 				throw new Error( `${ this.deps.studio.describe( 'pick', dir, id ) } failed: ${ ( result.stderr || result.error || '' ).trim().split( '\n' ).slice( -2 ).join( ' / ' ) }` );
 			}
-			this.deps.bus.emit( { type: 'log', data: `[${ seed } bench] Picked ${ id }. Handed to the theme as docs/design/studio.json.` } );
+			this.deps.bus.emit( { type: 'log', data: `[${ seed } bench] Picked ${ id }. Recorded in the site's design/pick.json.` } );
 		} finally {
 			release();
 			this.deps.bus.emit( { type: 'sessions', data: { seed } } );

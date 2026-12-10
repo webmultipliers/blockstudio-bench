@@ -55,7 +55,7 @@ export class Workbench {
 				new Orchestrator( {
 					target: base.target,
 					bus: this.deps.bus,
-					studio: studioCli( p.theme, this.deps.env, ( line ) => this.deps.bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ) ),
+					studio: studioCli( p.root, this.deps.env, ( line ) => this.deps.bus.emit( { type: 'log', data: `[${ slug }] ${ line }` } ) ),
 				} );
 			this.orchestrators.set( slug, one );
 		}
@@ -100,18 +100,10 @@ export class Workbench {
 		for ( const site of this.scan().sites ) {
 			parts.push( site.slug );
 			walk( site.designs, 0 );
-			// The proposal's sketch and the applied design, for steps 5 and 6.
-			if ( ! site.theme ) {
-				continue;
-			}
-			walk( path.join( site.theme, 'docs', 'design' ), 2 );
-			for ( const file of [ path.join( site.theme, 'design.json' ) ] ) {
-				try {
-					const stat = fs.statSync( file );
-					parts.push( `${ file }:${ stat.size }:${ stat.mtimeMs }` );
-				} catch {
-					// not there yet
-				}
+			// The proposal's sketch and the applied design, for steps 5 and 6:
+			// the site's design/ folder (design.json, pick.json, the sketches).
+			if ( site.design ) {
+				walk( site.design, 2 );
 			}
 		}
 		return parts.join( '\n' );

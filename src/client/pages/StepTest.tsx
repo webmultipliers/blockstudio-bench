@@ -6,7 +6,7 @@ import { Button, StepHeader } from '../components/ui';
 
 const STOPPED: PreviewState = { state: 'stopped', url: null, detail: '', log: [] };
 
-/** Step 6, left: once the theme's check passes, the site in Cove, and the theme as a zip. */
+/** Step 6, left: once the site check passes, the site in Cove, and the theme as a zip. */
 export function TestPanel( { detail, preview, onBack }: { detail: StudioDetail; preview: PreviewState | null; onBack: () => void } ) {
 	const slug = detail.site?.slug ?? '';
 	const p = preview ?? STOPPED;
@@ -49,7 +49,7 @@ export function TestPanel( { detail, preview, onBack }: { detail: StudioDetail; 
 				← Back to the proposal
 			</button>
 			<StepHeader n={ 6 } title="Try the site">
-				<p>{ built ? `${ detail.site?.name ?? 'The site' } is built and passes the theme's checks. Open it in Cove to click through it, then download the theme to put it on a real site.` : 'Claude is still building the site. This opens up by itself once the theme passes its own checks.' }</p>
+				<p>{ built ? `${ detail.site?.name ?? 'The site' } is built and passes the site checks. Open it in Cove to click through it, then download the theme to put it on a real site.` : 'Claude is still building the site. This opens up by itself once the theme passes its own checks.' }</p>
 			</StepHeader>
 
 			{ ! built && (
@@ -62,7 +62,7 @@ export function TestPanel( { detail, preview, onBack }: { detail: StudioDetail; 
 							) ) }
 						</ul>
 					) }
-					<p className="mt-3 text-xs text-amber-900">This list is the theme's own check (<code className="font-mono">composer check</code> runs it too) and updates as Claude works. Let Claude finish in the chat; if it has stopped, ask it to run <code className="font-mono">composer check</code> and fix what is left.</p>
+					<p className="mt-3 text-xs text-amber-900">This list is the site check (the theme's own check, then the design check; <code className="font-mono">studio check</code> runs the same) and updates as Claude works. Let Claude finish in the chat; if it has stopped, ask it to run <code className="font-mono">studio check</code> and fix what is left.</p>
 				</section>
 			) }
 

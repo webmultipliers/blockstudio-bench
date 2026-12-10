@@ -1,9 +1,12 @@
 # Theme contract
 
-Bench owns the design studio (since Bench 0.5): everything that happens
-before the owner chooses a design. `blockstudio-theme` owns everything
-after. This file pins the line between them: the files the studio writes,
-the two files the pick hands to the theme, and every other point where
+Bench owns designing a site (the studio since Bench 0.5, the whole design
+workflow since 0.11): drawing the designs, the owner's choice, the
+proposal, the design seed and its checks, and turning a fresh theme into a
+site's own. `blockstudio-theme` is the theme itself: blocks, templates,
+tokens, its own checks and its deploy. This file pins the line between
+them: what Bench runs and reads in a theme, what its tools write there,
+and every other point where
 Bench touches a theme (listed in full under "Every point where Bench
 touches the theme"; anything not listed there is a violation). When either side changes one of these, this file and
 `src/server/contract.ts` change in the same pull request.
@@ -11,9 +14,10 @@ touches the theme"; anything not listed there is a violation). When either side 
 | | |
 | --- | --- |
 | Theme | `webmultipliers/blockstudio-theme` |
-| Pinned commit | `965150be71d40162c579e0fcdedaa981819de843` (v0.14.0, PR #50, 2026-12-09) |
-| Versions Bench accepts | `>= 0.11.0` and `< 0.15.0` (0.13.x hands the studio to Bench; 0.14.x has no studio left, only the hand-off files), read from `Version:` in the theme's `style.css` (new sites start from the newest tag in range) |
+| Pinned commit | `7710a92a01e6afd2700753bc686cb0639b1b8c5a` (v0.15.0, PR #57, 2026-12-10) |
+| Versions Bench accepts | `>= 0.15.0` and `< 0.16.0` (0.15.0 is the first theme with no design workflow in it), read from the tag a site started from (new sites start from the newest tag in range) |
 | Studio moved from | the theme's `composer design -- --roll/--refs/--more/--pick`, `npm run studio -- render`, `docs/design/brief.md` (0.12.0); removed from the theme in 0.14.0 |
+| Design workflow moved from | the theme's `scripts/design.php` (`composer design`), `scripts/design/`, `scripts/new-project.php`, `design.json`, `docs/playbook.md`, `docs/baseline/`, the design check in `scripts/check.php` (0.14.x); removed from the theme in 0.15.0. Now `site-tools/` in Bench. |
 | `schema_version` | **None emitted.** See "Versioning" below. |
 
 ## The studio (Bench's)
@@ -28,7 +32,17 @@ site's `CLAUDE.md` says. The page itself runs only `more` and `pick`.
 | `refs --studio=DIR` | Reads the owner's files (`owner/`, `owner/owner.json`) and the open-collection objects in `refs.json` (`met`, `artic`, `cleveland`, by object id, never a URL), refuses any whose rights are not CC0, public domain or CC BY, and hands every designer the owner's files and a different two objects, the critic all of them | `DIR/refs/<id>.jpg`, `DIR/lineage.json`, `DIR/<id>/refs/` and `DIR/<id>/refs.json`, `studio.json` `references` and each candidate's `dealt` |
 | `render --studio=DIR` | Renders and measures every candidate at both profiles, merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
 | `more --studio=DIR` | A second round of four (`t5`..`t8`, `round: 2`), once | `studio.json`, new folders |
-| `pick --studio=DIR --id=tN [--theme=DIR]` | Records the owner's pick (never the control); the theme defaults to `<site>/theme` beside `<site>/designs/<run>` | `DIR/studio.json` `picked`; **the hand-off**: `<theme>/docs/design/studio.json` (the pick only, below) and `<theme>/docs/design/lineage.json` (merged by entry id) |
+| `pick --studio=DIR --id=tN [--site=DIR]` | Records the owner's pick (never the control); the site defaults to the one holding `<site>/designs/<run>` | `DIR/studio.json` `picked`; `<site>/design/pick.json` (the pick only, below) and `<site>/design/lineage.json` (merged by entry id) |
+| `design --answers=FILE --sketch=ID` / `design --answers=FILE` / `--prune` / `--credits` | The design workflow (`site-tools/design.php`; `site-tools/playbook.md` says when): a proposal's sketch, applying it, unused fonts, the credits page | `--sketch`: `<site>/design/ID.{html,css}`. Applying: `<site>/design/design.json`, and in the theme `theme.json`, `tailwind.css` (by the theme's own `scripts/tokens.php`), `scripts/deploy.json`, `site.json`, `style.css` `Description`, `parts/header`, `parts/footer`, the reference blocks the seed reuses, new block folders. `--credits`: `theme/pages/credits/`. |
+| `check` | The design check (`site-tools/check.php`): the seed against the theme and the baseline. Exits 1 with one line per problem. | nothing |
+| `new-project --site=DIR --name --slug --ns` | Turns `<site>/theme/`, a fresh copy of the theme, into the site's own (`site-tools/new-project.php`) | every text file in `theme/` renamed; the starter's content blocks, header, footer and patterns moved to `theme/reference/` (left out of WordPress, PHPCS, PHPStan and the zip); `<site>/design/design.json` with `status: "new"` |
+
+The design tools are PHP (8.2+, no packages) and run from the site folder or
+its `theme/`. They read the theme as a developer would: `theme.json` (with
+`site-tools/tokens.php`, Bench's copy of the theme's token reader),
+`functions.php` for the namespace (`define( 'X_NS', 'x' )`), `blockstudio/`,
+`parts/`, `pages/`, `reference/`. Their unit tests (`site-tools/tests`,
+CI's `site-tools` job) run against a checkout of the theme.
 
 The seed generator is Bench's own (`src/server/studio/roll.ts`): the same
 seed always draws the same roll in Bench, but not the roll the theme's PHP
@@ -55,14 +69,14 @@ while making a site:
 
 | Command | Why |
 | --- | --- |
-| `php scripts/new-project.php --name --slug --ns` | Makes the clone the site's own theme. `--ns` is never `starter`, the theme's placeholder namespace. |
+| `php <bench>/site-tools/new-project.php --site=<site> --name --slug --ns`, in the site folder | Makes the clone the site's own theme. `--ns` is never `starter`, the theme's placeholder namespace. |
 | `composer update --lock --no-interaction --no-ansi --no-progress` | Installs the theme's PHP tools for the agent that builds it. |
 
-Whenever a site's run is opened after its design is applied (`design.json` `status: "set"`), and again whenever a file in `theme/` changes:
+Whenever a site's run is opened after its design is applied (`design/design.json` `status: "set"`), and again whenever a file in `theme/` or `design/` changes:
 
 | Command | Why |
 | --- | --- |
-| `php scripts/check.php`, in `theme/` | Readiness. Step 6's buttons (Cove and the zip) stay off until it exits 0; its stderr lines are shown as what is still to do. The server refuses those routes with 409 too. |
+| `php scripts/check.php`, in `theme/`, then `php <bench>/site-tools/check.php`, in the site folder | Readiness. Step 6's buttons (Cove and the zip) stay off until both exit 0; their stderr lines are shown as what is still to do. The server refuses those routes with 409 too. |
 
 And on the owner's request in step 6 (never on its own):
 
@@ -81,38 +95,39 @@ And on the owner's request in step 6 (never on its own):
 | File | Why |
 | --- | --- |
 | `style.css` (`Version:` only) | The version range above. |
-| `AGENTS.md` and `style.css` existing | Recognising a theme folder: `roll` refuses a run inside one, `pick` finds `<site>/theme`. |
-| `docs/design/<id>.html` with `docs/design/<id>.css`, `<id>` the picked design | Step 5: the proposal's sketch, as `composer design -- --answers=FILE --sketch=<id>` writes it. No other sketch is read or served. Shown sandboxed; its `<title>` names it; stylesheets, fonts and pictures it links inside the theme are inlined. |
-| `design.json` `status` only | Step 6 opens when it is `"set"` (a proposal applied with `--answers`). |
+| `AGENTS.md` and `style.css` existing | Recognising a theme folder: `roll` refuses a run inside one. |
+| `assets/` files a sketch links (fonts, pictures) | Inlined into step 5's sketch. |
 | `scripts/deploy.json` `site_title` only | The local site's title, as the theme's deploy sets it. |
 | `vendor/autoload.php` existing | The local site needs the theme's PHP packages (Blockstudio). |
 
-Bench never reads back what it handed over: which design was picked is
-also in the run's own `studio.json`.
+**Files Bench reads in the site's `design/`** (Bench's own, not the theme's):
 
-**Files Bench writes**: at `pick`, and only then, `docs/design/studio.json`
-and `docs/design/lineage.json` (shapes below). The run itself (candidates,
-measurements, the critic) never enters the theme; it stays in
-`<site>/designs/`. Nothing else in a theme,
-ever. The owner chooses exactly one design.
+| File | Why |
+| --- | --- |
+| `<id>.html` with `<id>.css`, `<id>` the picked design | Step 5: the proposal's sketch, as `studio design --answers=FILE --sketch=<id>` writes it. No other sketch is read or served. Shown sandboxed; its `<title>` names it; stylesheets, fonts and pictures it links inside the site are inlined. |
+| `design.json` `status` only | Step 6 opens when it is `"set"` (a proposal applied with `--answers`). |
+| `pick.json` `picked` | The picked design, for the sketch and the screenshot. |
+
+**Files Bench's server writes in the theme**: `screenshot.png` (below).
+The design tools the agent runs write what the `studio` table above says.
+The run itself (candidates, measurements, the critic) never enters the
+theme; it stays in `<site>/designs/`. The owner chooses exactly one design.
 
 **What Bench's words tell the agent to use** (the site's `CLAUDE.md` and
 the build prompt; Bench never runs these itself): `theme/AGENTS.md`,
-`theme/docs/playbook.md`, `composer design -- --answers=FILE
-[--sketch=NAME]` and `composer check`. The owner's choice in Bench is the
-pick, so the prompt asks for one proposal, from that design, its sketch
-named after it (`--sketch=t3`); the theme's playbook says the same.
+Bench's `site-tools/playbook.md`, `studio design --answers=FILE
+[--sketch=NAME]`, `studio check` and the theme's `composer check`. The
+owner's choice in Bench is the pick, so the prompt asks for one proposal,
+from that design, its sketch named after it (`--sketch=t3`).
 
-**What the theme takes from the hand-off**: `studio.json` `seed` (integer)
-and `picked` (a candidate id), which `--answers` records in `design.json`
-as `roll`; and `lineage.json` `entries`, which `--credits` and
-`composer check` read. The theme reads nothing else of a run, and nothing
-of Bench.
+**What the theme reads of Bench**: nothing. A site's theme carries no
+design seed, sketch, pick or lineage; those stay in `<site>/design/`.
 
-## The hand-off: `docs/design/studio.json`
+## `design/pick.json`
 
-Written by `pick` (since Bench 0.7; before that `pick` copied the whole
-run record, which the theme ignores apart from these two fields).
+Written by `pick` (it was the theme's `docs/design/studio.json` before
+Bench 0.11). `studio design --answers` reads `seed` and `picked` and
+records them in `design.json` as `roll`.
 
 ```ts
 interface Handoff {
@@ -123,13 +138,12 @@ interface Handoff {
 }
 ```
 
-The theme reads `seed` and `picked` (as `design.json` `roll`) and nothing
-else; `made_by` and `picked_at` are for a person reading the file.
+`made_by` and `picked_at` are for a person reading the file.
 
 ## `lineage.json`
 
-Written by `refs` in the run folder; merged into the theme's
-`docs/design/lineage.json` by `pick`.
+Written by `refs` in the run folder; merged into the site's
+`design/lineage.json` by `pick`.
 
 ```ts
 interface Lineage {
@@ -146,11 +160,11 @@ interface LineageEntry {
 }
 ```
 
-`ships` and `credit` belong to the theme. The agent building the site
-sets them for an asset the site uses; a repeat `pick` keeps the theme's
-values for an entry that already exists. The theme's check fails on a
+`ships` and `credit` are the site's. The agent building the site
+sets them for an asset the site uses; a repeat `pick` keeps the site's
+values for an entry that already exists. `studio check` fails on a
 `kind: "reference"` entry with `ships: true`, and on a shipped entry with
-no `credit`.
+no `credit`; `studio design --credits` writes the credits page from it.
 
 ## `studio.json`
 
@@ -228,8 +242,8 @@ theme's browser tests on a real site.
 
 The theme emits no `schema_version`. Bench therefore:
 
-1. reads `Version:` from the target's `style.css` and refuses a theme
-   outside the range above, with the version it found;
+1. checks the tag a site starts from (`bench.json` `themeTag`) against the
+   range above, and refuses a theme outside it, with the version it found;
 2. checks every `studio.json` it opens against the shape above and refuses
    one that does not match, naming the first field that is wrong;
 3. refuses any `studio.json` or `verdict.json` that carries a
@@ -237,10 +251,12 @@ The theme emits no `schema_version`. Bench therefore:
 
 CI's `theme` job (`tests/integration.test.ts`) holds Bench to the real
 theme on every push: it makes a site from the newest release in the range
-exactly as Create site does (download, `new-project.php`, Composer, git),
-rolls and picks a run, and runs the theme's `--credits` and
-`scripts/check.php` on what `pick` handed over. A theme release that stops
-reading the hand-off, or a Bench change that writes it wrong, fails there.
+exactly as Create site does (download, `new-project`, Composer, git),
+rolls and picks a run, runs `studio design --credits` and `studio check` on
+what `pick` wrote, and the theme's own `scripts/check.php`. A theme release
+that the design tools no longer understand fails there, and so does a theme
+that still carries design tools. CI's `site-tools` job runs the design
+tools' unit tests against the theme's `main`.
 
 ## Where the spec and the studio differ
 
@@ -257,15 +273,15 @@ from that time still open. Each gap:
 | `cut_by: "playwright"`, `promoted: true` | not recorded | badges a failed measurement as such from `measured.result`; promote is not recorded |
 | `isolation: 'process' \| 'api'` | `'process' \| 'prompt-only'` | `prompt-only` shows the "Non-isolated fallback run" warning |
 | `studio.lock` | not written | Bench-owned; held while the page runs `more` or `pick` |
-| `composer design -- --answers=... --apply` copies `studio.json` | `--answers` carries the roll | Bench's `pick` writes the theme's copy |
+| `composer design -- --answers=... --apply` copies `studio.json` | `--answers` carries the roll | Bench's `pick` writes `design/pick.json`; `studio design --answers` carries the roll |
 
 ## Site folders
 
-Bench makes each site at `<workspace>/<slug>/` (the workspace is `sites/` beside the Bench checkout unless `--workspace` names another; since 0.8, sites an older Bench made beside the checkout are moved in when Bench starts) from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>`, the clone's `.git` removed, then `php scripts/new-project.php --name --slug --ns`, `composer update --lock` and a fresh `git init` and commit. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, outside the theme as the theme requires.
+Bench makes each site at `<workspace>/<slug>/` (the workspace is `sites/` beside the Bench checkout unless `--workspace` names another; since 0.8, sites an older Bench made beside the checkout are moved in when Bench starts) from a release tag of the theme (the newest `vX.Y.Z` inside the range above, from `git ls-remote --tags`): `git clone --depth 1 --branch <tag>` into `theme/`, the clone's `.git` removed, then `studio new-project` (which writes `design/design.json`), `composer update --lock` and a fresh `git init` and commit in `theme/`. A new project restarts its own version at 0.1.0, so Bench checks the contract against the tag it started from (`bench.json` `themeTag`), not `style.css`. Studios go in `<workspace>/<slug>/designs/`, and the chosen design's files in `<workspace>/<slug>/design/`, both outside the theme.
 
 ## What Bench adds to a studio folder
 
-Bench writes into the theme only at the pick (the two hand-off files above). Into a run folder, besides what the studio commands write, it adds only these:
+Into a run folder, besides what the studio commands write, it adds only these:
 
 - `STEPS.md`, what `roll` (and `more`) printed, for the agent in the developer's editor (the agent writes it when it rolls; Bench adds the second round).
 - `studio.lock` (`{ pid, startedAt }`), held while it runs `more` or `pick` there and removed afterwards.

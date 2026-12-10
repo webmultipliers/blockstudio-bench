@@ -167,7 +167,7 @@ describe( 'steps 5 and 6', () => {
 		expect( ( await call( '/api/studio/81734/sketch/t1' ) ).status ).toBe( 404 );
 	} );
 	it( 'serves the picked design\'s sketch without the token, sandboxed, and no other', async () => {
-		const design = path.join( tmp, 'acme', 'theme', 'docs', 'design' );
+		const design = path.join( tmp, 'acme', 'design' );
 		fs.mkdirSync( design, { recursive: true } );
 		fs.writeFileSync( path.join( design, 't1.css' ), 'body { color: #111; }' );
 		fs.writeFileSync( path.join( design, 't1.html' ), '<title>Proposal</title><link rel="stylesheet" href="t1.css"><h1>Hi</h1>' );
