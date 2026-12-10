@@ -7,7 +7,8 @@
 		"line": "#e4e4e7",
 		"primary": "#1d4ed8",
 		"on-primary": "#ffffff",
-		"accent": "#b45309"
+		"accent": "#b45309",
+		"on-accent": "#ffffff"
 	},
 	"families": [ "\"Archivo\", ui-sans-serif, system-ui, sans-serif", "\"Archivo\", ui-sans-serif, system-ui, sans-serif" ],
 	"sizes": [ "0.8766rem", "1.0625rem", "1.3281rem", "1.7554rem", "2.4532rem", "3.8332rem" ],
