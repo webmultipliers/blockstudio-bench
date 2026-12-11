@@ -49,16 +49,16 @@ export function buildPrompt( detail: StudioDetail, chosen: string ): string {
 	const w = where( detail );
 	return `Build ${ w.name }'s site from the design I chose in Bench.
 
-Work in ${ w.site }. Read its CLAUDE.md first: it names Bench's playbook and the \`studio\` command. Then read the playbook and ${ w.theme }/AGENTS.md, and follow them.
+Work in ${ w.site }. Read its CLAUDE.md first: it gives the \`studio\` command. Then follow the bench-propose skill (${ w.site }/.claude/skills/bench-propose/SKILL.md; read that file if this session has not loaded the skill) and read ${ w.theme }/AGENTS.md.
 
 The design run is ${ w.run } (seed ${ detail.record.seed }). I chose ${ nameOf( chosen ) } (${ w.run }/${ chosen }). Bench recorded the pick in ${ w.site }/design/pick.json; everything about the design is in that run folder.
 
 My choice in Bench is my pick, so write one proposal, from that design only:
 1. Look at desktop.png and phone.png in its folder, and read thumb.html and notes.json. That picture is the first screen: keep its idea, its layout and its type scale.
-2. Write the proposal as the playbook says (concept, tokens, header, home sections, inner pages) as ${ w.site }/design/answers.json, and draw its sketch with \`studio design --answers=design/answers.json --sketch=${ chosen }\`. Bench shows design/${ chosen }.html to me as soon as it is written.
+2. Write the proposal as that skill says (concept, tokens, header, home sections, inner pages) as ${ w.site }/design/answers.json, and draw its sketch with \`studio design --answers=design/answers.json --sketch=${ chosen }\`. Bench shows design/${ chosen }.html to me as soon as it is written.
 3. Write ${ w.run }/PROPOSAL.md for me, in plain words: what a visitor sees first, the layout, the home sections, type and imagery, what you assumed, and a "## Questions" section with only what you need from me before building (how people get in touch, missing facts). Bench shows it beside the sketch.
 
-Then ask me those questions here, in one short message. When I've answered and said go ahead, apply it with \`studio design --answers=design/answers.json\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Bench then lets me try the site in a local WordPress.`;
+Then ask me those questions here, in one short message. When I've answered and said go ahead, follow the bench-build skill (${ w.site }/.claude/skills/bench-build/SKILL.md): apply it with \`studio design --answers=design/answers.json\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Bench then lets me try the site in a local WordPress.`;
 }
 
 /** Step 5: go ahead with the proposal once the owner has answered Claude's questions. */
@@ -70,7 +70,7 @@ export function approvePrompt( detail: StudioDetail, name: string, answers: stri
 My answers to your questions:
 ${ said }` : '' }
 
-Read ${ w.site }/CLAUDE.md for the \`studio\` command, then, from ${ w.site }, apply it with \`studio design --answers=<its file>\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Commit the work in ${ w.theme } when the check passes, and tell me in one line when it is done.`;
+Read ${ w.site }/CLAUDE.md for the \`studio\` command and follow the bench-build skill (${ w.site }/.claude/skills/bench-build/SKILL.md; read that file if this session has not loaded the skill). From ${ w.site }, apply it with \`studio design --answers=<its file>\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Commit the work in ${ w.theme } when the check passes, and tell me in one line when it is done.`;
 }
 
 /** Step 5: change the proposal's sketch before building. */
@@ -89,7 +89,7 @@ export function reviewPrompt( detail: StudioDetail, url: string ): string {
 	const w = where( detail );
 	return `Review the design of ${ w.name }'s built site, which is running at ${ url }.
 
-Work in ${ w.site }. Read its CLAUDE.md, then follow step 9 of Bench's playbook ("Review the design") exactly: install the review skill it names, review the home page and the page the main action leads to at desktop and phone width, fix what it says to fix the theme's way, and keep what is a decision of the design I picked. Don't restyle anything I chose, and ask me before a fix that changes what I saw in the sketch.
+Work in ${ w.site }. Read its CLAUDE.md, then follow step 9 ("Review the design") of the bench-review skill (${ w.site }/.claude/skills/bench-review/SKILL.md; read that file if this session has not loaded the skill) exactly: install the review skill it names, review the home page and the page the main action leads to at desktop and phone width, fix what it says to fix the theme's way, and keep what is a decision of the design I picked. Don't restyle anything I chose, and ask me before a fix that changes what I saw in the sketch.
 
 When \`studio check\` passes again, remove the skill as that step says and tell me, in plain words: what the review found, what you fixed, and what you kept and why.`;
 }

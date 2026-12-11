@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { CONTRACT, compareVersions, versionAccepted } from './contract.js';
 import { runProcess, type ProcResult } from './bridge/proc.js';
 import { siteTool, studioCommand } from './bridge/studio-cli.js';
+import { refreshSkills } from './skills.js';
 import type { SiteSetup, SiteSummary } from '../shared/types.js';
 
 export const THEME_SOURCE = 'https://github.com/webmultipliers/blockstudio-theme.git';
@@ -320,6 +321,12 @@ otherwise, then \`studio render --studio=<run folder>\`.
 Once the owner has chosen in Bench, the pick is recorded in
 \`design/pick.json\`; the designs themselves stay in the run folder.
 Build from them by Bench's playbook, \`${ playbook }\`, from this folder.
+Bench has cut it into three skills in \`.claude/skills/\` here, one a
+stage, so you read only the stage you are on: \`bench-propose\` (the
+brief to the proposal), \`bench-build\` (applying it to a passing
+check) and \`bench-review\` (the design review, and done). Use the one
+for the stage; if this session has not loaded it, read its \`SKILL.md\`.
+Those are for building: never while drawing a first screen.
 The owner's choice in Bench is their pick: write one proposal, from that
 design only, as an answers file in \`design/\`, and draw its sketch, named
 after the design (\`studio design --answers=design/answers.json
@@ -336,8 +343,8 @@ gets one more question naming each, never a site that says "coming soon"
 needs in \`theme/\`, and run \`studio check\` (the theme's own check, then
 the design against \`design/design.json\`) until it passes. Then Bench
 lets the owner run the site in a local WordPress and download the theme
-as a zip. When they ask for the design review, follow the playbook's
-step 9 ("Review the design") on the pages that local site serves.
+as a zip. When they ask for the design review, follow \`bench-review\`
+(the playbook's step 9) on the pages that local site serves.
 
 Commit in \`theme/\` on its current branch without relying on the
 owner's git setup (signing, hooks), as Bench does:
@@ -348,6 +355,7 @@ owner's git setup (signing, hooks), as Bench does:
 /** Bring a site's CLAUDE.md up to this Bench's words, unless the owner wrote their own. */
 export function refreshGuide( workspace: string, meta: SiteMeta ): void {
 	const p = sitePaths( workspace, meta.slug );
+	refreshSkills( p.root );
 	const file = path.join( p.root, 'CLAUDE.md' );
 	let current = '';
 	try {
@@ -400,6 +408,7 @@ export class Sites {
 		}
 		fs.mkdirSync( p.designs, { recursive: true } );
 		fs.writeFileSync( path.join( p.root, 'CLAUDE.md' ), siteGuide( clean, p ) );
+		refreshSkills( p.root );
 		const meta: SiteMeta = { name: clean, slug, created: new Date().toISOString(), themeTag: null, setup: { state: 'running', step: 'Finding the newest theme version', done: [] } };
 		writeSite( this.workspace, meta );
 		this.start( meta );
