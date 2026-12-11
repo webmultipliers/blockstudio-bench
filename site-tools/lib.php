@@ -1043,8 +1043,8 @@ function likeness( array $a, array $b ): array {
  *
  * This catches one thing only: a reference block copied and renamed, with
  * its elements and classes left as they were (both thresholds must be met).
- * It does not measure whether a site looks like the boilerplate; three sites
- * that did had no block near either threshold (lessons.md). That is
+ * It does not measure whether a site looks like the boilerplate; a site can
+ * look like it with no block near either threshold (lessons.md). That is
  * what the concept, the site's own header and opening, and the owner's look
  * at the sketches are for.
  *
