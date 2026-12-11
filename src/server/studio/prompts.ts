@@ -55,6 +55,6 @@ export function refinePrompt( criticSays?: string ): string {
 		`# Look, then change\n\n${ FILES }` +
 		'`desktop.png` and `phone.png` are your `thumb.html` as a browser drew it, and `measured.json` is what was measured on it. Look at both pictures before you read your own file again.\n\n' +
 		( criticSays ? `Someone who saw only the pictures said: ${ criticSays } Fix that first, and keep what makes this design unlike the others.\n\n` : '' ) +
-		"Say what a designer from another field (a poster, a book, a building's signs) would change, then change it in `thumb.html`. Fix anything `measured.json` reports as failing. Keep what `roll.json` asked for and what `notes.json` says you kept; update `notes.json` if either changes.\n"
+		"Say what a designer from another field (a poster, a book, a building's signs) would change, then change it in `thumb.html`. Fix anything `measured.json` reports as failing. If it lists `habits`, a tool found marks of a page made by habit, not by decision; the tool is sometimes wrong. For each, change it, or keep it only if this design's idea needs it and say so in `notes.json` as `habits_kept`. Keep what `roll.json` asked for and what `notes.json` says you kept; update `notes.json` if either changes.\n"
 	);
 }

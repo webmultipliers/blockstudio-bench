@@ -543,7 +543,7 @@ without it. Do not build stand-ins for them. If they still have none:
   (a list page with nothing to list is not a page);
 - say plainly, in the report and its first line, that the site is a
   draft: which facts are missing and which page cannot do its job yet.
-  The checks passing does not make it done (step 9).
+  The checks passing does not make it done (step 10).
 
 In the seed's `voice`, everywhere: short paragraphs, concrete words, the
 business name spelled the same way. Specific advice the brief did not give
@@ -628,9 +628,67 @@ how a page is composed. Two sites must read as two businesses: that is
 what the concept, the site's own header and opening, and the owner's
 look at the sketches are for.
 
-### 9. Done
+### 9. Review the design
+
+The checks say the site works. None of them says it is well made, and
+whoever built a page is the last to see what is ordinary about it. So
+once `studio check` passes and the site runs in Cove (Bench's step 6),
+the built pages are reviewed by something that did not build them:
+[Impeccable](https://github.com/pbakaus/impeccable) (Apache-2.0), a
+design skill, installed for this step and removed after it. Bench
+carries none of its code.
+
+From the site's folder (not `theme/`):
+
+```sh
+DO_NOT_TRACK=1 npx --yes impeccable@4.13.8 install -y --providers=claude --scope=project --no-hooks
+```
+
+`--no-hooks` because its hook judges every edit by rules written for
+other stacks; `DO_NOT_TRACK=1` because nothing about a site leaves the
+owner's machine. It asks for a `PRODUCT.md`: write it yourself, in the
+site's folder, from the brief and `design/design.json`, and do not ask
+the owner again for what they already said.
+
+Then run two of its commands on the pages as Cove serves them, the home
+page first, then the page the main action leads to, each at desktop and
+phone width:
+
+- `/impeccable critique <url>`: a scored review, with what to fix first;
+- `/impeccable audit <url>`: accessibility, performance, theming and
+  responsive behaviour.
+
+If the session does not know `/impeccable`, read
+`.claude/skills/impeccable/SKILL.md` and follow what it says for those
+two commands. Only those two, and `polish` at the end: its commands that
+restyle a page (`bolder`, `quieter`, `colorize`, `overdrive`, `live`,
+anything that starts new work) would replace the design the owner
+picked.
+
+A finding is advice, weighed against the design:
+
+- **Fix** everything it ranks blocking or serious, and every plain
+  defect (text that is hard to read, a control out of reach, spacing
+  that collapses, a heading out of order), the theme's way: values in
+  `theme.json`, classes in the block's markup, never a colour literal or
+  a new stylesheet. The rails win over any fix it suggests.
+- **Keep** what it flags that is a decision of this design: a move in
+  `design.json`, the typeface the proposal chose, the layout of the
+  first screen the owner picked. Say so in the report, with the reason.
+- **Ask the owner** before a fix that would change what they saw in the
+  sketch.
+
+Run `studio check` again, look at the pages again in Cove, and write in
+the report what the review found, what was fixed and what was kept and
+why. Then delete what the step installed (`.claude/skills/impeccable`
+and `.impeccable/` in the site's folder): the studio refuses to draw
+while a design skill is there, because a designer would load it.
+
+### 10. Done
 
 - `studio check` passes with no findings (no errors and no warnings).
+- The design review (step 9) has been run on the built pages, and each
+  finding is fixed or answered in the report.
 - The browser tests pass at desktop and phone width.
 - Every page from the brief exists in `pages/` and, where it should, in
   `inc/nav.php`.

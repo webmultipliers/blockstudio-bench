@@ -336,7 +336,8 @@ gets one more question naming each, never a site that says "coming soon"
 needs in \`theme/\`, and run \`studio check\` (the theme's own check, then
 the design against \`design/design.json\`) until it passes. Then Bench
 lets the owner run the site in a local WordPress and download the theme
-as a zip.
+as a zip. When they ask for the design review, follow the playbook's
+step 9 ("Review the design") on the pages that local site serves.
 
 Commit in \`theme/\` on its current branch without relying on the
 owner's git setup (signing, hooks), as Bench does:

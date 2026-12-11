@@ -147,6 +147,16 @@ describe( 'the commands', () => {
 		expect( () => moreStudio( studio, env ) ).toThrow( StudioError );
 	} );
 
+	it( 'will not draw while a design skill sits where a designer would load it', () => {
+		const skill = path.join( site, '.claude', 'skills', 'impeccable' );
+		fs.mkdirSync( skill, { recursive: true } );
+		expect( () => rollHere() ).toThrow( /design skill is installed/ );
+		fs.rmSync( path.join( site, '.claude' ), { recursive: true } );
+		const { studio } = rollHere();
+		fs.mkdirSync( skill, { recursive: true } );
+		expect( () => moreStudio( studio, env ) ).toThrow( /design skill is installed/ );
+	} );
+
 	it( "fetches open objects, refuses the rest, deals them out with the owner's files", async () => {
 		const { studio } = rollHere();
 		fs.writeFileSync( path.join( studio, 'owner', 'oven.jpg' ), 'jpeg' );
@@ -219,15 +229,40 @@ describe( 'the commands', () => {
 		fs.writeFileSync( path.join( studio, 't2', 'thumb.html' ), '<!doctype html><style>body{margin:0;background:#fff;color:#ddd;width:2000px}</style><h1>Too wide</h1>' );
 		fs.writeFileSync( path.join( studio, 'critic', 'verdict.json' ), JSON.stringify( { candidates: [ { id: 't1', group: 'a', verdict: 'refine', reason: 'Bigger loaf.' } ], picked: [], apart: 'only one' } ) );
 		const { renderStudio } = await import( '../src/server/studio/render.js' );
-		await renderStudio( studio, () => undefined );
+		const { habitChecker } = await import( '../src/server/studio/habits.js' );
+		const habits = habitChecker( async ( file ) => ( { code: 2, stdout: JSON.stringify( file.includes( `${ path.sep }t1${ path.sep }` ) ? [ { antipattern: 'overused-font', name: 'Overused font', snippet: 'font: system-ui' } ] : [] ) } ) );
+		await renderStudio( studio, () => undefined, habits );
 		const run = parseStudio( readRun( studio ) );
 		const by = Object.fromEntries( run.candidates.map( ( c ) => [ c.id, c ] ) );
 		expect( by.t1!.measured!.result ).toBe( 'pass' );
 		expect( by.t1!.verdict ).toBe( 'refine' );
+		// Advice from the habit check rides along and never fails a design.
+		expect( by.t1!.measured!.habits ).toEqual( [ 'Overused font: font: system-ui' ] );
+		expect( JSON.parse( fs.readFileSync( path.join( studio, 't1', 'measured.json' ), 'utf8' ) ).habits ).toHaveLength( 1 );
+		expect( by.control!.measured!.habits ).toBeUndefined();
 		expect( by.t2!.measured!.why.join( ' ' ) ).toMatch( /sideways.*data-action|data-action/ );
 		expect( by.t3!.measured!.result ).toBe( 'missing' );
 		expect( fs.readdirSync( path.join( studio, 'critic' ) ).filter( ( f ) => f.endsWith( '.png' ) ).sort() ).toEqual( [ 'control-desktop.png', 'control-phone.png', 't1-desktop.png', 't1-phone.png' ] );
 		expect( fs.readFileSync( path.join( studio, 't1', 'REFINE.md' ), 'utf8' ) ).toContain( 'Bigger loaf.' );
 		expect( fs.existsSync( path.join( studio, 'contact-sheet.png' ) ) ).toBe( true );
 	}, 120_000 );
+	it( 'reads the habit check as advice: one line a rule, and gives up after one failure', async () => {
+		const { habitChecker, habitCommand, readHabits } = await import( '../src/server/studio/habits.js' );
+		expect( habitCommand( { BENCH_HABITS: 'off' } ) ).toBeNull();
+		expect( habitCommand( {} )!.slice( 0, 2 ) ).toEqual( [ 'npx', '--yes' ] );
+		expect( habitCommand( { BENCH_HABITS: '/opt/impeccable --flag' } ) ).toEqual( [ '/opt/impeccable', '--flag' ] );
+		expect( readHabits( '' ) ).toEqual( [] );
+		expect( readHabits( JSON.stringify( [ { antipattern: 'gradient-text', name: 'Gradient text', snippet: ' h1 {\n background-clip: text } ' }, { antipattern: 'gradient-text', name: 'Gradient text', snippet: 'again' }, { antipattern: 'side-tab' }, 7 ] ) ) ).toEqual( [ 'Gradient text: h1 { background-clip: text }', 'side-tab' ] );
+		expect( () => readHabits( '{}' ) ).toThrow();
+		let calls = 0;
+		const failing = habitChecker( async () => {
+			calls++;
+			throw new Error( 'npx: not found\nmore' );
+		} );
+		expect( await failing.check( 'a.html' ) ).toBeUndefined();
+		expect( await failing.check( 'b.html' ) ).toBeUndefined();
+		expect( [ calls, failing.why() ] ).toEqual( [ 1, 'npx: not found' ] );
+		const off = habitChecker( null );
+		expect( [ await off.check( 'a.html' ), off.why() ] ).toEqual( [ undefined, '' ] );
+	} );
 } );

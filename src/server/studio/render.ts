@@ -6,6 +6,7 @@
  * and the element marked `data-action` inside the phone's first screen. A
  * candidate that fails is not shown to the critic. One whose fonts did not
  * load is `unmeasured`, not passed: the numbers would be a fallback font's.
+ * Beside those, `habits` (habits.ts): advice that never fails a design.
  * Run again after the critic has written `critic/verdict.json` to put the
  * verdicts on the contact sheet.
  *
@@ -17,6 +18,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Candidate } from '../../shared/types.js';
 import { readRun, StudioError, writeJson } from './commands.js';
+import { habitChecker } from './habits.js';
 import { refinePrompt } from './prompts.js';
 
 /** Bench's two device profiles (Playwright device names). Chosen to match the widths a theme is usually tested at; nothing reads them from the theme. */
@@ -38,7 +40,7 @@ const readJsonOr = <T>( file: string, fallback: T ): T => {
 	}
 };
 
-export async function renderStudio( studio: string, log: ( line: string ) => void = console.log ): Promise<void> {
+export async function renderStudio( studio: string, log: ( line: string ) => void = console.log, habits: ReturnType<typeof habitChecker> = habitChecker() ): Promise<void> {
 	const record = readRun( studio );
 	const { chromium, devices } = await import( 'playwright' );
 	const { default: AxeBuilder } = await import( '@axe-core/playwright' );
@@ -123,6 +125,11 @@ export async function renderStudio( studio: string, log: ( line: string ) => voi
 				result: why.length ? 'fail' : fonts ? 'pass' : 'unmeasured',
 				why: why.length || fonts ? why : [ "a font or stylesheet did not load, so the numbers are a fallback font's" ],
 			};
+			// Advice for the designer's second pass; it never changes the result.
+			const found = await habits.check( path.join( dir, 'thumb.html' ) );
+			if ( found?.length ) {
+				candidate.measured.habits = found;
+			}
 			writeJson( path.join( dir, 'measured.json' ), candidate.measured );
 
 			const notes = readJsonOr<Record<string, unknown>>( path.join( dir, 'notes.json' ), {} );
@@ -167,6 +174,7 @@ export async function renderStudio( studio: string, log: ( line: string ) => voi
 					c.broke ? `Broke: ${ c.broke }` : '',
 					c.idea ? `Idea: ${ c.idea }` : '',
 					`Measured: ${ c.measured!.result }${ c.measured!.why.length ? ` (${ c.measured!.why.join( '; ' ) })` : '' }`,
+					c.measured!.habits?.length ? `Habits a tool found (advice, not a failure): ${ c.measured!.habits.join( '; ' ) }` : '',
 					c.verdict ? `Critic: ${ c.verdict }${ c.group ? `, group "${ c.group }"` : '' }. ${ c.reason ?? '' }` : '',
 				].filter( Boolean );
 				const picked = criticRecord?.picked.includes( c.id );
@@ -189,6 +197,9 @@ img{border:1px solid GrayText;display:block}img.desktop{width:880px}img.phone{wi
 
 		for ( const c of record.candidates ) {
 			log( `${ c.id.padEnd( 8 ) } ${ c.measured!.result }${ c.measured!.why.length ? `: ${ c.measured!.why.join( '; ' ) }` : '' }` );
+		}
+		if ( habits.why() ) {
+			log( `\nThe habit check did not run (${ habits.why() }), so the designs were measured without it. It needs npx and, the first time, the network; BENCH_HABITS=off switches it off.` );
 		}
 		const shown = record.candidates.filter( ( c ) => ! c.control && c.measured?.result === 'pass' ).length;
 		log( `\n${ shown } candidate(s) and the control are in ${ critic } for the critic. Contact sheet: ${ path.join( studio, 'contact-sheet.png' ) }` );

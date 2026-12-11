@@ -79,8 +79,8 @@ function candidate( raw: unknown, i: number ): Candidate {
 	}
 	if ( raw.measured !== undefined ) {
 		const m = raw.measured;
-		if ( ! isObject( m ) || ! [ 'pass', 'fail', 'unmeasured', 'missing' ].includes( m.result as string ) || ! isStringList( m.why ) ) {
-			throw new ContractError( `${ at }.measured is not { result: pass|fail|unmeasured|missing, why: string[] }` );
+		if ( ! isObject( m ) || ! [ 'pass', 'fail', 'unmeasured', 'missing' ].includes( m.result as string ) || ! isStringList( m.why ) || ( m.habits !== undefined && ! isStringList( m.habits ) ) ) {
+			throw new ContractError( `${ at }.measured is not { result: pass|fail|unmeasured|missing, why: string[], habits?: string[] }` );
 		}
 	}
 	if ( raw.verdict !== undefined && ! [ 'kept', 'refine', 'cut' ].includes( raw.verdict as string ) ) {

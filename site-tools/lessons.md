@@ -139,3 +139,14 @@ check renders a page, so nothing shows it until the site is opened in
 WordPress. *Here:* `studio check` fails on a numeric page attribute while
 the theme's `text()` reads only strings, and Done asks for the site seen
 in Cove (0.11.2).
+
+**Nothing judged whether a site is well made.** The checks cover what a
+machine can prove (contrast, the phone layout, the rails), and the one
+who built a page is the last to see what is ordinary about it. Outside
+design skills exist for this, but one loaded by a designer gives every
+site that skill's taste, which is the thing the studio's separate
+designers are there to prevent. *Here:* a design skill is used only to
+look at work that exists. Its detector's findings reach a designer's
+second pass as advice that never fails a design; its review commands run
+on the built site (playbook, step 9); and the studio refuses to draw
+while such a skill is installed where a designer would load it (0.12.0).

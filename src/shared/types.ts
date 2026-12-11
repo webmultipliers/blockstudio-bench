@@ -18,7 +18,8 @@ export interface Candidate {
 	round: number;
 	control: boolean;
 	roll?: Roll;
-	measured?: { result: MeasuredResult; why: string[] };
+	/** `habits` is advice from the habit check (studio/habits.ts); it never decides `result`. */
+	measured?: { result: MeasuredResult; why: string[]; habits?: string[] };
 	idea?: string;
 	kept?: Partial<Record<keyof Roll, boolean>>;
 	broke?: string;
