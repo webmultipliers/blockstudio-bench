@@ -158,7 +158,7 @@ export interface StudioDetail {
 	site: { slug: string; name: string; dir: string } | null;
 	/** The site's name, from the first line of the brief. */
 	title: string;
-	/** Steps 5 and 6: the proposal in the theme, once a design is picked. Null outside a site. */
+	/** Steps 4 to 7: the proposal in the theme, once a design is picked. Null outside a site. */
 	build: BuildState | null;
 }
 

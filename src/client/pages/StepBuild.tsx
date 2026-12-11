@@ -1,55 +1,41 @@
-import { useState } from 'react';
 import type { StudioDetail } from '../../shared/types';
-import { DesignPreview, DeviceToggle, type Device } from '../components/DesignPreview';
-import { CopyBlock, StepHeader } from '../components/ui';
-import { buildPrompt } from '../prompts';
+import { StepHeader } from '../components/ui';
 
-export { buildPrompt };
-import { nameOf } from './StepChoose';
-
-export function BuildPanel( { detail, chosen, onBack }: { detail: StudioDetail; chosen: string; onBack: () => void } ) {
-	const prompt = buildPrompt( detail, chosen );
+/**
+ * Step 5, left: Claude building the approved proposal into the theme. The
+ * list is the site check (the theme's own, then the design check), rerun
+ * whenever the theme or the design changes; the step is done once it passes.
+ */
+export function BuildPanel( { detail, onBack }: { detail: StudioDetail; onBack: () => void } ) {
+	const ready = detail.build?.ready;
+	const built = Boolean( ready?.passed );
 	return (
 		<div>
 			<button type="button" className="mb-4 text-sm font-medium text-stone-500 hover:text-ink" onClick={ onBack }>
-				← Back to the designs
+				← Back to the proposal
 			</button>
-			<StepHeader n={ 4 } title="Hand it to Claude">
-				<p>You've chosen { nameOf( chosen ) }. Claude now turns it into a real WordPress theme, in your editor, where you can watch and steer it.</p>
+			<StepHeader n={ 5 } title="Claude builds the site">
+				<p>{ built ? `${ detail.site?.name ?? 'The site' } is built and passes the site checks. Go on to step 6 to try it and get a design review.` : 'Claude is applying the proposal and building its blocks and pages in the theme. Let it work in the chat panel; this list shows what is left and updates as it goes.' }</p>
 			</StepHeader>
-			<ol className="space-y-5">
-				<li>
-					<p className="text-sm font-semibold">1. Start a new chat in the Claude panel in VS Code</p>
-					<p className="mt-1 text-sm text-stone-600">A fresh conversation, so it starts from the theme's own instructions. The site's code is in <code className="font-mono text-xs">{ detail.target }</code>.</p>
-				</li>
-				<li>
-					<p className="text-sm font-semibold">2. Paste this and send it</p>
-					<div className="mt-2">
-						<CopyBlock text={ prompt } label="Prompt for Claude" rows={ 16 } />
-					</div>
-				</li>
-				<li>
-					<p className="text-sm font-semibold">3. Come back here for the proposal</p>
-					<p className="mt-1 text-sm text-stone-600">Claude writes one proposal from your design and sketches it. Bench opens step 5 by itself as soon as the sketch lands, with Claude's questions beside it.</p>
-				</li>
-			</ol>
-		</div>
-	);
-}
 
-export function BuildCanvas( { detail, chosen }: { detail: StudioDetail; chosen: string } ) {
-	const [ device, setDevice ] = useState<Device>( 'desktop' );
-	return (
-		<div className="flex h-full flex-col gap-4">
-			<div className="flex justify-center">
-				<DeviceToggle device={ device } onChange={ setDevice } />
-			</div>
-			<div className="flex min-h-[420px] flex-1 flex-col gap-2">
-				<p className="text-sm font-semibold">{ nameOf( chosen ) }</p>
-				<div className="min-h-0 flex-1">
-					<DesignPreview seed={ detail.record.seed } id={ chosen } device={ device } version={ detail.summary.modified } />
-				</div>
-			</div>
+			{ built ? (
+				<section className="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200">
+					<h2 className="text-sm font-semibold text-emerald-950">✓ The site checks pass</h2>
+					<p className="mt-1 text-xs text-emerald-900">The theme's own check and the design check found nothing left to do.</p>
+				</section>
+			) : (
+				<section className="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
+					<h2 className="text-sm font-semibold text-amber-950">{ ready ? `Still to do: ${ ready.problems.length } thing${ ready.problems.length === 1 ? '' : 's' }` : 'Checking the theme…' }</h2>
+					{ ready && (
+						<ul className="mt-2 max-h-80 space-y-1.5 overflow-auto text-xs leading-relaxed text-amber-950">
+							{ ready.problems.map( ( line, i ) => (
+								<li key={ i }>{ line }</li>
+							) ) }
+						</ul>
+					) }
+					<p className="mt-3 text-xs text-amber-900">This list is the site check (the theme's own check, then the design check; <code className="font-mono">studio check</code> runs the same). If Claude has stopped before it is empty, ask it to run <code className="font-mono">studio check</code> and fix what is left.</p>
+				</section>
+			) }
 		</div>
 	);
 }

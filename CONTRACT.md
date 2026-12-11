@@ -97,9 +97,9 @@ Whenever a site's run is opened after its design is applied (`design/design.json
 
 | Command | Why |
 | --- | --- |
-| `php scripts/check.php`, in `theme/`, then `php <bench>/site-tools/check.php`, in the site folder | Readiness. Step 6's buttons (Cove and the zip) stay off until both exit 0; their stderr lines are shown as what is still to do. The server refuses those routes with 409 too. |
+| `php scripts/check.php`, in `theme/`, then `php <bench>/site-tools/check.php`, in the site folder | Readiness. The Review and Export steps (6 and 7: Cove and the zip) stay off until both exit 0; their stderr lines are shown as what is still to do. The server refuses those routes with 409 too. |
 
-And on the owner's request in step 6 (never on its own):
+And on the owner's request in steps 6 and 7 (never on its own):
 
 | Command | Why |
 | --- | --- |
@@ -118,7 +118,7 @@ And on the owner's request in step 6 (never on its own):
 | --- | --- |
 | `style.css` (`Version:` only) | The version range above. |
 | `AGENTS.md` and `style.css` existing | Recognising a theme folder: `roll` refuses a run inside one. |
-| `assets/` files a sketch links (fonts, pictures) | Inlined into step 5's sketch. |
+| `assets/` files a sketch links (fonts, pictures) | Inlined into step 4's sketch. |
 | `scripts/deploy.json` `site_title` only | The local site's title, as the theme's deploy sets it. |
 | `vendor/autoload.php` existing | The local site needs the theme's PHP packages (Blockstudio). |
 
@@ -126,8 +126,8 @@ And on the owner's request in step 6 (never on its own):
 
 | File | Why |
 | --- | --- |
-| `<id>.html` with `<id>.css`, `<id>` the picked design | Step 5: the proposal's sketch, as `studio design --answers=FILE --sketch=<id>` writes it. No other sketch is read or served. Shown sandboxed; its `<title>` names it; stylesheets, fonts and pictures it links inside the site are inlined. |
-| `design.json` `status` only | Step 6 opens when it is `"set"` (a proposal applied with `--answers`). |
+| `<id>.html` with `<id>.css`, `<id>` the picked design | Step 4 (Propose): the proposal's sketch, as `studio design --answers=FILE --sketch=<id>` writes it. No other sketch is read or served. Shown sandboxed; its `<title>` names it; stylesheets, fonts and pictures it links inside the site are inlined. |
+| `design.json` `status` only | Step 5 (Build) opens when it is `"set"` (a proposal applied with `--answers`). |
 | `pick.json` `picked` | The picked design, for the sketch and the screenshot. |
 
 **Files Bench's server writes in the theme**: `screenshot.png` (below).
@@ -308,6 +308,6 @@ Into a run folder, besides what the studio commands write, it adds only these:
 - `STEPS.md`, what `roll` (and `more`) printed, for the agent in the developer's editor (the agent writes it when it rolls; Bench adds the second round).
 - `studio.lock` (`{ pid, startedAt }`), held while it runs `more` or `pick` there and removed afterwards.
 
-The agent adds one file Bench reads, because the build prompt asks for it: `PROPOSAL.md`, Claude's note to the owner about the proposal, with a `## Questions` section. Bench shows it in step 5 as plain Markdown (rendered as text, never as HTML).
+The agent adds one file Bench reads, because the build prompt asks for it: `PROPOSAL.md`, Claude's note to the owner about the proposal, with a `## Questions` section. Bench shows it in step 4 as plain Markdown (rendered as text, never as HTML).
 
 Besides run folders, a site's `designs/` holds `brief-<seed>.md`, the brief each run was rolled from.

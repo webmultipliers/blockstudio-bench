@@ -1,5 +1,5 @@
 /**
- * Step 6: the site's theme as a zip WordPress installs (Appearance →
+ * Step 7: the site's theme as a zip WordPress installs (Appearance →
  * Themes → Add New → Upload), built the way the theme's own release is
  * (blockstudio-theme `.github/workflows/release.yml`): the files git would
  * archive, minus everything `.gitattributes` marks `export-ignore`, plus
