@@ -19,7 +19,7 @@ import type { BenchContext } from './context.js';
 import { projectRoutes } from './routes/project.js';
 import { studioRoutes } from './routes/studio.js';
 
-export const UI_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'self' http://127.0.0.1:*; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+export const UI_CSP = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'self' http://127.0.0.1:* https://*.localhost; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
 const TOKENLESS = /^\/api\/studio\/\d{1,9}\/(images\/|preview\/|sketch\/)/;
 

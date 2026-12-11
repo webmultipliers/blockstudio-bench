@@ -367,6 +367,24 @@ final class DesignTest extends TestCase {
 		$this->assertStringContainsString( 'placeholder', implode( ' ', Design\cautions( $seed ) ) );
 	}
 
+	public function test_copy_standing_in_for_a_missing_fact_is_found(): void {
+		$cases = [
+			'Date coming soon.'                                  => [ 'Date coming soon' ],
+			'"default": "Names coming soon"'                     => [ 'Names coming soon' ],
+			'The address goes up here.'                          => [ 'goes up here' ],
+			'Hours: TBA. Line-up to be announced.'               => [ 'to be announced', 'TBA' ],
+			'Lorem ipsum dolor'                                  => [ 'Lorem ipsum' ],
+		];
+		foreach ( $cases as $source => $want ) {
+			foreach ( $want as $phrase ) {
+				$this->assertContains( $phrase, Design\stand_ins( $source ), $source );
+			}
+		}
+		foreach ( [ 'Open Monday to Friday, 9 to 5.', 'Call us today.', 'Book soon: spring fills up.', 'Tbilisi Bakery', 'a placeholder slot for the photo' ] as $fine ) {
+			$this->assertSame( [], Design\stand_ins( $fine ), $fine );
+		}
+	}
+
 	public function test_the_theme_description_names_the_business(): void {
 		$seed = [ 'site' => [ 'name' => 'Ash & Tallow', 'business' => "A small workshop\n in Portland */ making tools." ] ];
 		$this->assertSame( "The theme for Ash & Tallow: a small workshop in Portland *\u{2009}/ making tools.", Design\theme_description( $seed ) );

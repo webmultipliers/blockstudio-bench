@@ -118,7 +118,7 @@ describe( 'cove site', () => {
 
 	beforeAll( () => {
 		fs.mkdirSync( path.join( site, 'scripts' ), { recursive: true } );
-		fs.writeFileSync( path.join( site, 'scripts', 'post-deploy.sh' ), `echo "deploy WP_CLI=$WP_CLI $*" >> ${ log }\n` );
+		fs.writeFileSync( path.join( site, 'scripts', 'post-deploy.sh' ), `echo "deploy WP_CLI=$WP_CLI $*" >> ${ log }\necho page > ${ path.join( fake, 'front' ) }\n` );
 		fs.writeFileSync( cove, [
 			'#!/bin/bash',
 			`echo "$*" >> ${ log }`,
@@ -129,6 +129,9 @@ describe( 'cove site', () => {
 			'  url) echo "https://$2.localhost" ;;',
 			'  add) mkdir -p "$dir/wp-content/themes" && touch "$dir/wp-config.php" ;;',
 			'  login) echo "https://$2.localhost/wp-login.php?once=abc" ;;',
+			// A stand-in for WordPress: the deploy gives the site its front page;
+			// `rewrite structure` fails the way it does under Cove's FrankenPHP.
+			`  wp) case "$3 $4 $5" in "rewrite structure"*) echo 'Error: unknown command "wp" for "frankenphp"' >&2; exit 1 ;; "option get show_on_front") cat ${ fake }/front 2>/dev/null || echo posts ;; esac ;;`,
 			'esac',
 		].join( '\n' ) );
 		fs.chmodSync( cove, 0o755 );
@@ -147,8 +150,21 @@ describe( 'cove site', () => {
 		const calls = fs.readFileSync( log, 'utf8' );
 		expect( calls.match( /^add /gm ) ).toHaveLength( 1 );
 		expect( calls ).toContain( 'wp ash-tallow theme activate ash-tallow' );
+		expect( calls ).toContain( 'wp ash-tallow option update permalink_structure /%postname%/' );
+		expect( calls ).not.toContain( 'rewrite structure' );
+		expect( calls.indexOf( 'wp ash-tallow rewrite flush' ) ).toBeGreaterThan( calls.indexOf( 'deploy WP_CLI=' ) );
 		expect( calls ).toContain( `deploy WP_CLI=${ cove } wp ash-tallow --path=${ path.dirname( path.dirname( path.dirname( link ) ) ) }` );
 		expect( await previews.login( 'ash-tallow', site ) ).toBe( 'https://ash-tallow.localhost/wp-login.php?once=abc' );
+	} );
+
+	it( 'reports a linked site whose pages were never added as not set up', async () => {
+		const previews = new Previews( { env: process.env, onChange: () => undefined, cove } );
+		fs.writeFileSync( path.join( fake, 'front' ), 'posts\n' );
+		const r = await previews.status( 'ash-tallow', site );
+		expect( r.state ).toBe( 'stopped' );
+		expect( r.detail ).toMatch( /pages are not/ );
+		fs.writeFileSync( path.join( fake, 'front' ), 'page\n' );
+		expect( ( await previews.status( 'ash-tallow', site ) ).state ).toBe( 'ready' );
 	} );
 
 	it( 'reports a link that points at another theme as not set up', async () => {

@@ -6,8 +6,17 @@
  *
  *   cove add <slug>                      (once, when Cove has no such site)
  *   <cove path>/wp-content/themes/<slug> → a link to the site's theme/
- *   cove wp <slug> theme activate <slug>; … rewrite structure '/%postname%/'
+ *   cove wp <slug> theme activate <slug>; … option update permalink_structure '/%postname%/'
  *   WP_CLI="cove wp <slug>" bash theme/scripts/post-deploy.sh --path=<cove path>
+ *   cove wp <slug> rewrite flush
+ *
+ * Not `wp rewrite structure`: it flushes hard, which re-runs WP-CLI as a
+ * child of the PHP that runs it, and under Cove that PHP is FrankenPHP,
+ * which refuses the command and exits 1 after the structure is set. Set
+ * up stopped there, before the deploy, and left a site with the theme on
+ * and none of its pages (0.11). The deploy syncs the pages
+ * and sets the front page; the flush after it is for a theme whose deploy
+ * does not flush yet.
  *
  * The link means a file Claude changes shows on the next reload; pressing
  * Set up again re-syncs pages/. Cove keeps the site, its database and its
@@ -69,10 +78,20 @@ export class Previews {
 		} catch {
 			// no link yet
 		}
-		if ( dir && linked ) {
-			return { state: 'ready', url: await this.coveUrl( slug, theme ), detail: '', log: known?.log ?? [] };
+		if ( known?.state === 'failed' ) {
+			return known;
 		}
-		return known?.state === 'failed' ? known : { state: 'stopped', url: null, detail: '', log: [] };
+		if ( dir && linked ) {
+			// Linked is not set up: the deploy may not have run (or failed
+			// before Bench last started). A site with its pages has a page
+			// for a front page; one without shows WordPress's posts.
+			const front = await this.run( this.cove, [ 'wp', slug, 'option', 'get', 'show_on_front' ], theme );
+			if ( front.ok && 'page' === front.stdout.trim() ) {
+				return { state: 'ready', url: await this.coveUrl( slug, theme ), detail: '', log: known?.log ?? [] };
+			}
+			return { state: 'stopped', url: null, detail: 'The site is in Cove but its pages are not: press Set up again to add them.', log: known?.log ?? [] };
+		}
+		return { state: 'stopped', url: null, detail: '', log: [] };
 	}
 
 	private set( slug: string, patch: Partial<PreviewState> ): PreviewState {
@@ -126,7 +145,7 @@ export class Previews {
 			fs.symlinkSync( theme, link, 'dir' );
 
 			step( 'Activating the theme…' );
-			for ( const args of [ [ 'theme', 'activate', slug ], [ 'rewrite', 'structure', '/%postname%/' ] ] ) {
+			for ( const args of [ [ 'theme', 'activate', slug ], [ 'option', 'update', 'permalink_structure', '/%postname%/' ] ] ) {
 				const r = await this.run( this.cove, [ 'wp', slug, ...args ], theme, onLine );
 				if ( ! r.ok ) {
 					return fail( `cove wp ${ slug } ${ args.join( ' ' ) } failed: ${ tail( r ) }` );
@@ -137,6 +156,10 @@ export class Previews {
 			const deploy = await this.run( 'bash', [ path.join( theme, 'scripts', 'post-deploy.sh' ), `--path=${ dir }` ], theme, onLine, { WP_CLI: `${ this.cove } wp ${ slug }` } );
 			if ( ! deploy.ok ) {
 				return fail( `The theme's post-deploy script failed: ${ tail( deploy ) }` );
+			}
+			const flush = await this.run( this.cove, [ 'wp', slug, 'rewrite', 'flush' ], theme, onLine );
+			if ( ! flush.ok ) {
+				return fail( `cove wp ${ slug } rewrite flush failed: ${ tail( flush ) }` );
 			}
 			return this.set( slug, { state: 'ready', url: await this.coveUrl( slug, theme ), detail: '', log: log.slice( -KEEP_LINES ) } );
 		} catch ( error ) {

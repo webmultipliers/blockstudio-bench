@@ -213,7 +213,7 @@ function starter_design_path( string $path ): string {
  * effort: one request with a short timeout, nothing said when it fails,
  * and none at all with DESIGN_OFFLINE set (the tests set it).
  */
-function starter_design_origin( string $root ): void {
+function starter_design_origin( string $dir ): void {
 	$seed    = is_file( "$dir/design.json" ) ? starter_design_read( "$dir/design.json" ) : [];
 	$repo    = Design\str( $seed, 'origin.repo' );
 	$version = Design\str( $seed, 'origin.version' );
@@ -315,7 +315,7 @@ if ( isset( $opts['sketch'] ) ) {
 	if ( ! isset( $opts['answers'] ) || ! preg_match( '/^[a-z0-9][a-z0-9-]*$/', $sketch ) ) {
 		starter_design_fail( 'Usage: studio design --answers=FILE --sketch=NAME (NAME in lowercase, e.g. a or b). It writes design/NAME.css from that proposal and changes nothing else.' );
 	}
-	starter_design_origin( $root );
+	starter_design_origin( $dir );
 	$answers            = starter_design_read( starter_design_path( (string) $opts['answers'] ) );
 	$seed               = starter_design_seed( $answers );
 	[ $theme, $problems ] = starter_design_tokens( Bench\Tokens\read( "$root/theme.json" ), $answers, $root );
@@ -352,7 +352,7 @@ $scaffold_home = Design\str( $previous, 'scaffold.home' );
 $theme = Bench\Tokens\read( "$root/theme.json" );
 
 if ( isset( $opts['answers'] ) ) {
-	starter_design_origin( $root );
+	starter_design_origin( $dir );
 	$answers = starter_design_read( starter_design_path( (string) $opts['answers'] ) );
 	if ( ! isset( $answers['origin'] ) && is_array( $previous['origin'] ?? null ) ) {
 		$answers['origin'] = $previous['origin'];
@@ -436,6 +436,19 @@ if ( '' !== $description ) {
 	$style = (string) file_get_contents( "$root/style.css" );
 	if ( preg_match( '/^\s*\*\s*Description:\s*A file-first Blockstudio 7 block theme\b.*$/m', $style ) ) {
 		file_put_contents( "$root/style.css", (string) preg_replace( '/^(\s*\*\s*Description:\s*).+$/m', '${1}' . str_replace( [ '\\', '$' ], [ '\\\\', '\\$' ], $description ), $style, 1 ) );
+	}
+}
+
+// The theme's name is the business's, spelled as design.json spells it.
+// `studio new-project` names the theme after the Bench site ("Acme co");
+// when that is the business name in other capitals ("Acme Co"), the
+// seed's spelling wins. A name someone chose that differs in more than
+// case stays.
+$site_name = 'set' === Design\str( $seed, 'status' ) ? Design\str( $seed, 'site.name' ) : '';
+if ( '' !== $site_name ) {
+	$style = (string) file_get_contents( "$root/style.css" );
+	if ( preg_match( '/^(\s*\*\s*Theme Name:\s*)(.+)$/m', $style, $theme_name ) && trim( $theme_name[2] ) !== $site_name && 0 === strcasecmp( (string) preg_replace( '/\s+/', '', $theme_name[2] ), (string) preg_replace( '/\s+/', '', $site_name ) ) ) {
+		file_put_contents( "$root/style.css", (string) preg_replace( '/^(\s*\*\s*Theme Name:\s*).+$/m', '${1}' . str_replace( [ '\\', '$' ], [ '\\\\', '\\$' ], $site_name ), $style, 1 ) );
 	}
 }
 

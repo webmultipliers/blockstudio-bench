@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '../src/server/index.js';
+import { createApp, UI_CSP } from '../src/server/index.js';
 import { Previews } from '../src/server/preview.js';
 import { EventBus, makeRedactor } from '../src/server/stream.js';
 import { PREVIEW_CSP } from '../src/server/routes/studio.js';
@@ -67,6 +67,16 @@ describe( 'the door', () => {
 	} );
 } );
 
+describe( 'the page itself', () => {
+	it( 'lets step 6 frame the Cove site and nothing else off the machine', () => {
+		// Cove serves each site at https://<slug>.localhost; without it in
+		// frame-src the browser blanks step 6's preview (0.11.1).
+		const frameSrc = /frame-src ([^;]+)/.exec( UI_CSP )?.[ 1 ].split( ' ' ) ?? [];
+		expect( frameSrc ).toContain( 'https://*.localhost' );
+		expect( frameSrc.every( ( s ) => s === "'self'" || /^https?:\/\/(127\.0\.0\.1|\*\.localhost)(:\*)?$/.test( s ) ) ).toBe( true );
+	} );
+} );
+
 describe( 'reading a studio', () => {
 	it( 'lists the fixture run under its site', async () => {
 		const site = await ( await call( '/api/sites/acme' ) ).json();
@@ -117,6 +127,23 @@ describe( 'pictures and pages', () => {
 		expect( names ).toContain( 'studio-pack-81734/studio.json' );
 		expect( names ).toContain( 'studio-pack-81734/contact-sheet.png' );
 		expect( names ).toContain( 'studio-pack-81734/critic/verdict.json' );
+		expect( names.some( ( n ) => n.includes( '/design/' ) ) ).toBe( false );
+	} );
+	it( 'packs the site\'s pick and approved proposal with the run it came from', async () => {
+		const design = path.join( tmp, 'acme', 'design' );
+		fs.mkdirSync( design, { recursive: true } );
+		fs.writeFileSync( path.join( design, 'pick.json' ), JSON.stringify( { seed: 81734, picked: 't2' } ) );
+		fs.writeFileSync( path.join( design, 't2.html' ), '<!doctype html>' );
+		try {
+			const names = Object.keys( unzipSync( new Uint8Array( await ( await call( '/api/studio/81734/export' ) ).arrayBuffer() ) ) );
+			expect( names ).toContain( 'studio-pack-81734/design/pick.json' );
+			expect( names ).toContain( 'studio-pack-81734/design/t2.html' );
+			fs.writeFileSync( path.join( design, 'pick.json' ), JSON.stringify( { seed: 5, picked: 't1' } ) );
+			const other = Object.keys( unzipSync( new Uint8Array( await ( await call( '/api/studio/81734/export' ) ).arrayBuffer() ) ) );
+			expect( other.some( ( n ) => n.includes( '/design/' ) ) ).toBe( false );
+		} finally {
+			fs.rmSync( design, { recursive: true, force: true } );
+		}
 	} );
 } );
 

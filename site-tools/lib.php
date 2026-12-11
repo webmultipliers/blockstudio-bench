@@ -1043,8 +1043,8 @@ function likeness( array $a, array $b ): array {
  *
  * This catches one thing only: a reference block copied and renamed, with
  * its elements and classes left as they were (both thresholds must be met).
- * It does not measure whether a site looks like the boilerplate; three sites
- * that did had no block near either threshold (lessons.md). That is
+ * It does not measure whether a site looks like the boilerplate; a site can
+ * look like it with no block near either threshold (lessons.md). That is
  * what the concept, the site's own header and opening, and the owner's look
  * at the sketches are for.
  *
@@ -1173,6 +1173,30 @@ function cautions( array $seed ): array {
  */
 function placeholder_contact( string $value ): bool {
 	return (bool) preg_match( '/(^|[@.\/])example\.(com|net|org)\b|\.(example|test|invalid)\b|555[-. ]?01\d\d/i', $value );
+}
+
+/**
+ * Copy that stands in for a fact the owner has not given: "Date coming
+ * soon", "Names coming soon", "TBA", "goes up here", lorem ipsum. Each is
+ * a promise the page cannot keep, so a page carrying one is not finished,
+ * however good it looks, and every other check can pass with one on the
+ * page the main action leads to (lessons.md). Rail 8 is to
+ * leave an unknown fact out, not to say it is missing.
+ *
+ * @param string $source A page, block template or block.json.
+ * @return list<string> The stand-ins found, as written, once each.
+ */
+function stand_ins( string $source ): array {
+	$found = [];
+	$any   = '/\b(?:coming\s+soon|(?:dates?|names?|details?|line-?up|address|hours|times?)\s+(?:coming(?:\s+soon)?|to\s+come|to\s+follow|soon)\b|to\s+be\s+(?:announced|confirmed|decided|added)|lorem\s+ipsum|goes\s+up\s+(?:right\s+)?here|placeholder\s+(?:text|copy|name))/i';
+	if ( preg_match_all( $any, $source, $m ) ) {
+		$found = $m[0];
+	}
+	// Upper case only: "tba" and "tbd" are rarely anything else, but stay strict.
+	if ( preg_match_all( '/\bTB[ACD]\b/', $source, $m ) ) {
+		$found = array_merge( $found, $m[0] );
+	}
+	return array_values( array_unique( array_map( static fn ( string $s ): string => (string) preg_replace( '/\s+/', ' ', $s ), $found ) ) );
 }
 
 /**
