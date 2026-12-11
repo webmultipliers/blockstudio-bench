@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Candidate, StudioDetail } from '../../shared/types';
 import { imageUrl, postJson } from '../api';
 import { DesignPreview, DeviceToggle, type Device } from '../components/DesignPreview';
@@ -172,18 +172,6 @@ export function ChooseCanvas( { detail, chosen, focus, setFocus, onChoose }: { d
 	const [ device, setDevice ] = useState<Device>( 'desktop' );
 	const picks = record.critic?.picked ?? [];
 	const v = detail.summary.modified;
-	if ( focus ) {
-		return (
-			<div className="flex h-full flex-col gap-4">
-				<div className="flex justify-center">
-					<DeviceToggle device={ device } onChange={ setDevice } />
-				</div>
-				<div className="min-h-0 flex-1">
-					{ files.find( ( f ) => f.id === focus )?.thumb ? <DesignPreview seed={ record.seed } id={ focus } device={ device } version={ v } /> : <p className="p-10 text-center text-stone-500">This design was not drawn.</p> }
-				</div>
-			</div>
-		);
-	}
 	const usable = ( c: Candidate ) => ! c.control && c.measured?.result === 'pass';
 	// Best first: the critic's picks, the rest that passed, then those still to fix, the baseline last.
 	const order = [
@@ -192,6 +180,58 @@ export function ChooseCanvas( { detail, chosen, focus, setFocus, onChoose }: { d
 		...record.candidates.filter( ( c ) => ! c.control && c.measured && ! usable( c ) ),
 		...record.candidates.filter( ( c ) => c.control ),
 	];
+	const at = focus ? order.findIndex( ( c ) => c.id === focus ) : -1;
+	// Step through the designs in the order the cards show them, wrapping at the ends.
+	const step = ( by: number ) => {
+		if ( at < 0 || order.length < 2 ) {
+			return;
+		}
+		const next = order[ ( at + by + order.length ) % order.length ];
+		if ( next ) {
+			setFocus( next.id );
+		}
+	};
+	useEffect( () => {
+		if ( ! focus ) {
+			return undefined;
+		}
+		const onKey = ( e: KeyboardEvent ) => {
+			const t = e.target as HTMLElement | null;
+			if ( e.altKey || e.ctrlKey || e.metaKey || ( t && ( t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test( t.tagName ) ) ) ) {
+				return;
+			}
+			if ( e.key === 'ArrowLeft' || e.key === 'ArrowRight' ) {
+				e.preventDefault();
+				step( e.key === 'ArrowLeft' ? -1 : 1 );
+			}
+		};
+		window.addEventListener( 'keydown', onKey );
+		return () => window.removeEventListener( 'keydown', onKey );
+	} );
+	if ( focus ) {
+		const arrow = 'flex h-8 w-8 items-center justify-center rounded-lg bg-black/5 text-stone-600 hover:bg-black/10 hover:text-ink disabled:opacity-40 disabled:hover:bg-black/5';
+		return (
+			<div className="flex h-full flex-col gap-4">
+				<div className="flex items-center justify-between gap-3">
+					<DeviceToggle device={ device } onChange={ setDevice } />
+					<div className="flex items-center gap-2" role="group" aria-label="Move between designs">
+						<span className="text-sm text-stone-500" aria-live="polite">
+							{ nameOf( focus ) } · { at + 1 } of { order.length }
+						</span>
+						<button type="button" className={ arrow } onClick={ () => step( -1 ) } disabled={ order.length < 2 } aria-label="Previous design" title="Previous design (← key)">
+							<svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
+						</button>
+						<button type="button" className={ arrow } onClick={ () => step( 1 ) } disabled={ order.length < 2 } aria-label="Next design" title="Next design (→ key)">
+							<svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18l6-6-6-6" /></svg>
+						</button>
+					</div>
+				</div>
+				<div className="min-h-0 flex-1">
+					{ files.find( ( f ) => f.id === focus )?.thumb ? <DesignPreview seed={ record.seed } id={ focus } device={ device } version={ v } /> : <p className="p-10 text-center text-stone-500">This design was not drawn.</p> }
+				</div>
+			</div>
+		);
+	}
 	return (
 		<div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3">
 			{ order.map( ( c ) => {
