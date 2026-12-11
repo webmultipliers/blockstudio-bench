@@ -44,6 +44,13 @@ its `theme/`. They read the theme as a developer would: `theme.json` (with
 `parts/`, `pages/`, `reference/`. Their unit tests (`site-tools/tests`,
 CI's `site-tools` job) run against a checkout of the theme.
 
+Bench's skills (`src/server/skills.ts`): each site folder holds
+`.claude/skills/bench-{propose,build,review}/SKILL.md`, cut from
+`site-tools/playbook.md` by its headings (steps 1 to 3, 4 to 8, 9 and 10;
+the rails and "When to ask" in each) and rewritten when Bench starts,
+unless the owner replaced one. They are in the site's folder, never in
+`theme/`. A playbook step that belongs to no skill fails Bench's tests.
+
 The habit check (`src/server/studio/habits.ts`) is an outside program,
 Impeccable's detector (Apache-2.0), run as `npx --yes impeccable@4.13.8
 detect --json --no-config <thumb.html>` with `DO_NOT_TRACK=1`; none of its

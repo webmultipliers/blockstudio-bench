@@ -83,6 +83,8 @@ describe( 'sites', () => {
 		expect( guide.startsWith( GUIDE_MARK ) ).toBe( true );
 		expect( guide ).toContain( `--studio=${ path.join( root, 'designs' ) }/design-studio-<seed>` );
 		expect( guide ).toContain( 'Take the brief, in the chat' );
+		expect( guide ).toContain( 'bench-propose' );
+		expect( fs.readFileSync( path.join( root, '.claude', 'skills', 'bench-build', 'SKILL.md' ), 'utf8' ) ).toContain( '### 4.' );
 		expect( fs.existsSync( path.join( root, 'theme', '.git' ) ) ).toBe( false );
 		expect( calls[ 0 ] ).toBe( 'git ls-remote --tags --refs https://example.test/theme.git' );
 		expect( calls[ 1 ] ).toBe( `git -c advice.detachedHead=false clone --quiet --depth 1 --branch v0.15.2 https://example.test/theme.git ${ path.join( root, 'theme' ) }` );

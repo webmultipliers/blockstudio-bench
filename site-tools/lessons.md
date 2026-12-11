@@ -150,3 +150,18 @@ look at work that exists. Its detector's findings reach a designer's
 second pass as advice that never fails a design; its review commands run
 on the built site (playbook, step 9); and the studio refuses to draw
 while such a skill is installed where a designer would load it (0.12.0).
+
+**A whole playbook, read at every step.** One file told an agent how to
+read a brief, write a proposal, build blocks, write copy, pass the check
+and finish, and each prompt said to read all of it. The longer it grew,
+the less of the step in hand was kept. *Here:* the playbook stays the one
+place the words are written, and Bench cuts it into three skills in each
+site's folder, a stage each, with the rails in all of them. A test fails
+when a step belongs to no skill (0.13.0).
+
+**Copy that could be anyone's.** The checks catch a placeholder and a
+stand-in for a missing fact, not a page whose every sentence would fit
+another business: words standing in for facts, headings in two
+fragments, detail invented because detail persuades. *Here:* step 7
+lists what reads as machine-made, with the fix for each, which is always
+the specific thing from the brief (0.13.0).

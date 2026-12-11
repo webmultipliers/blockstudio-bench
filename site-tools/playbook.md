@@ -552,6 +552,42 @@ business name spelled the same way. Specific advice the brief did not give
 check fails while one is left). Each home section does the `job` the seed
 gives it.
 
+#### Words that read as machine-made
+
+Copy written by a model drifts to the phrasing that would fit any
+business, and a visitor hears it. One of these proves little; several on
+a page is the sound of nobody having decided. Read every page for them
+before step 8:
+
+- **A word standing in for a fact.** "Seamless", "effortless",
+  "elevate", "unlock", "world-class", "bespoke", "curated", "passion":
+  each is where a fact should be. Say the fact (the steps, the price,
+  the years), or cut the sentence. A word that is literal for the trade
+  stays (bespoke tailoring).
+- **Lines any site could carry.** "Welcome to...", "Whether you're A or
+  B", "Look no further", "More than just a...", "Where X meets Y", "in
+  the heart of". Name the street, the thing, the person.
+- **Invented detail.** A time, a batch number, a percentage that the
+  brief does not hold, written because detail persuades. Rail 8: the
+  brief's details only, and a plainer line without them.
+- **Shapes that repeat.** Headings in two fragments ("Twelve rooms.
+  Three ways to stay."), "not X but Y" and its cousins ("rather than",
+  "without the"), runs of "No this, no that", a question answered at
+  once ("The result? ..."), a row of three or four figures each over a
+  one-word label. Once on a site at most; say the positive fact alone.
+- **Praise of ourselves.** "Honest", "genuine", "thoughtful", "simple"
+  said about the business. Show the thing that would make a visitor say
+  it.
+- **Punctuation habits.** Em dashes through the copy, exclamation marks
+  in running text, an arrow after every link.
+- **One voice for every client.** Warm, wry and a little literary is the
+  model's own voice. The seed's `voice` comes from how this owner
+  talks; read the copy aloud as them.
+
+Banning a habit brings its nearest substitute, so each fix is the
+specific thing from the brief, never a synonym. (The list draws on the
+copy references of taste-skill, MIT, by Leonxlnx.)
+
 Words that belong to one page are written in that page, as the block's
 attributes or inner content, so `pages/` holds the site's words and an
 editor finds them there. A block's field defaults are for content shown
