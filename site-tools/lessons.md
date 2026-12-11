@@ -175,4 +175,4 @@ of its own behind, which the clean-up missed. *Here:* Bench says to
 start a new chat, the prompt keeps the review to the built pages (one
 critique and one audit per page, no other agents, no commands the
 critique suggests), and the clean-up and the studio's refusal cover the
-skill's agents too (0.13.1).
+skill's agents too (0.14.1).
