@@ -28,9 +28,9 @@ site's `CLAUDE.md` says. The page itself runs only `more` and `pick`.
 
 | Command | What it does | Writes |
 | --- | --- | --- |
-| `roll --brief=FILE --studio=DIR [--seed=N]` | Draws four candidate rolls from the seed, creates the run folder (refuses one under a theme, or one that already holds `studio.json`) and prints the steps | `DIR/studio.json` (with `made_by: "blockstudio-bench <version>"`), `DIR/{site,brief}.md`, `DIR/refs.json`, `DIR/owner/owner.json`, a folder per process (`t1`..`t4`, `control`, `critic`) each with `PROMPT.md`, `site.md`, `brief.md`; designers also `roll.json` |
+| `roll --brief=FILE --studio=DIR [--seed=N]` | Draws four candidate rolls from the seed, creates the run folder (refuses one under a theme, one that already holds `studio.json`, or one with a design skill installed above it; `more` refuses that too) and prints the steps | `DIR/studio.json` (with `made_by: "blockstudio-bench <version>"`), `DIR/{site,brief}.md`, `DIR/refs.json`, `DIR/owner/owner.json`, a folder per process (`t1`..`t4`, `control`, `critic`) each with `PROMPT.md`, `site.md`, `brief.md`; designers also `roll.json` |
 | `refs --studio=DIR` | Reads the owner's files (`owner/`, `owner/owner.json`) and the open-collection objects in `refs.json` (`met`, `artic`, `cleveland`, by object id, never a URL), refuses any whose rights are not CC0, public domain or CC BY, and hands every designer the owner's files and a different two objects, the critic all of them | `DIR/refs/<id>.jpg`, `DIR/lineage.json`, `DIR/<id>/refs/` and `DIR/<id>/refs.json`, `studio.json` `references` and each candidate's `dealt` |
-| `render --studio=DIR` | Renders and measures every candidate at both profiles, merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
+| `render --studio=DIR` | Renders and measures every candidate at both profiles, runs the habit check on each `thumb.html` (below), merges `notes.json` and `critic/verdict.json`, writes the contact sheet | per candidate `desktop.png`, `phone.png` (`-dark` variants when `thumb-dark.html` exists), `measured.json`, `REFINE.md`; `critic/<id>-<profile>.png` for passing candidates and the control; `contact-sheet.{html,png}`; updates `studio.json` |
 | `more --studio=DIR` | A second round of four (`t5`..`t8`, `round: 2`), once | `studio.json`, new folders |
 | `pick --studio=DIR --id=tN [--site=DIR]` | Records the owner's pick (never the control); the site defaults to the one holding `<site>/designs/<run>` | `DIR/studio.json` `picked`; `<site>/design/pick.json` (the pick only, below) and `<site>/design/lineage.json` (merged by entry id) |
 | `design --answers=FILE --sketch=ID` / `design --answers=FILE` / `--prune` / `--credits` | The design workflow (`site-tools/design.php`; `site-tools/playbook.md` says when): a proposal's sketch, applying it, unused fonts, the credits page | `--sketch`: `<site>/design/ID.{html,css}`. Applying: `<site>/design/design.json`, and in the theme `theme.json`, `tailwind.css` (by the theme's own `scripts/tokens.php`), `scripts/deploy.json`, `site.json`, `style.css` `Description`, `parts/header`, `parts/footer`, the reference blocks the seed reuses, new block folders. `--credits`: `theme/pages/credits/`. |
@@ -43,6 +43,20 @@ its `theme/`. They read the theme as a developer would: `theme.json` (with
 `functions.php` for the namespace (`define( 'X_NS', 'x' )`), `blockstudio/`,
 `parts/`, `pages/`, `reference/`. Their unit tests (`site-tools/tests`,
 CI's `site-tools` job) run against a checkout of the theme.
+
+The habit check (`src/server/studio/habits.ts`) is an outside program,
+Impeccable's detector (Apache-2.0), run as `npx --yes impeccable@4.13.8
+detect --json --no-config <thumb.html>` with `DO_NOT_TRACK=1`; none of its
+code is in Bench. Its findings land in `measured.json` and `studio.json`
+as `measured.habits` (a list of strings, absent when there are none or the
+check did not run). They never change `measured.result`, and the critic is
+not shown them; `REFINE.md` tells the designer to weigh each. `BENCH_HABITS`
+is another command to run, or `off`. A design skill (`impeccable`,
+`design-taste-frontend`, `taste-skill`, `frontend-design`) found in
+`.claude/skills` or `.agents/skills` of any folder from the run up to, not
+including, the user's home makes `roll` and `more` refuse: a designer would
+load it. The playbook's step 9 installs Impeccable in the site's folder for
+the review of the built site and removes it again.
 
 The seed generator is Bench's own (`src/server/studio/roll.ts`): the same
 seed always draws the same roll in Bench, but not the roll the theme's PHP

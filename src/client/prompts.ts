@@ -83,3 +83,13 @@ ${ change.trim() }
 
 Update its answers file and redraw the sketch with \`studio design --answers=<its file> --sketch=${ name }\`, from ${ w.site } (Bench shows ${ w.site }/design/${ name }.html again when it changes), update ${ w.run }/PROPOSAL.md to match, and tell me in one line what changed. Don't apply it yet.`;
 }
+
+/** Step 6: a design review of the built pages by a reviewer that did not build them (the playbook's step 9). */
+export function reviewPrompt( detail: StudioDetail, url: string ): string {
+	const w = where( detail );
+	return `Review the design of ${ w.name }'s built site, which is running at ${ url }.
+
+Work in ${ w.site }. Read its CLAUDE.md, then follow step 9 of Bench's playbook ("Review the design") exactly: install the review skill it names, review the home page and the page the main action leads to at desktop and phone width, fix what it says to fix the theme's way, and keep what is a decision of the design I picked. Don't restyle anything I chose, and ask me before a fix that changes what I saw in the sketch.
+
+When \`studio check\` passes again, remove the skill as that step says and tell me, in plain words: what the review found, what you fixed, and what you kept and why.`;
+}

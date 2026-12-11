@@ -66,6 +66,38 @@ function themeAbove( dir: string ): string | null {
 	}
 }
 
+/** Design skills an agent loads on its own when asked to draw a page. A designer that has one draws that skill's taste, not this site. */
+export const DESIGN_SKILLS = [ 'impeccable', 'design-taste-frontend', 'taste-skill', 'frontend-design' ];
+
+/** A design skill installed in a folder above the run, where an agent drawing in the run would find it. */
+export function designSkillAbove( dir: string ): string | null {
+	let at = dir;
+	for ( ;; ) {
+		// The user's own folder is theirs: a skill they installed for every project is not Bench's to refuse.
+		if ( at === os.homedir() ) {
+			return null;
+		}
+		for ( const home of [ '.claude', '.agents' ] ) {
+			const found = DESIGN_SKILLS.map( ( name ) => path.join( at, home, 'skills', name ) ).find( ( one ) => fs.existsSync( one ) );
+			if ( found ) {
+				return found;
+			}
+		}
+		const up = path.dirname( at );
+		if ( up === at ) {
+			return null;
+		}
+		at = up;
+	}
+}
+
+function refuseDesignSkill( studio: string ): void {
+	const skill = designSkillAbove( studio );
+	if ( skill ) {
+		throw new StudioError( `A design skill is installed at ${ skill }. A designer started in this run would load it and draw its taste, not this site. Delete that folder, then run this again; the playbook's review step (step 9) puts the skill back when the site is built.` );
+	}
+}
+
 function folder( studio: string, id: string, role: Role, r?: Roll ): void {
 	const dir = path.join( studio, id );
 	fs.mkdirSync( dir, { recursive: true } );
@@ -122,6 +154,7 @@ export function rollStudio( args: RollArgs, env: StudioEnv ): { studio: string; 
 	if ( theme ) {
 		throw new StudioError( `The run folder ${ studio } is inside the theme at ${ theme }. An agent started there is given AGENTS.md before it draws anything; choose a folder outside the theme.` );
 	}
+	refuseDesignSkill( studio );
 	if ( fs.existsSync( path.join( studio, 'studio.json' ) ) ) {
 		throw new StudioError( `${ studio } already holds a run. \`more --studio=${ studio }\` adds a round to it; another folder starts a new one.` );
 	}
@@ -172,6 +205,7 @@ export function rollStudio( args: RollArgs, env: StudioEnv ): { studio: string; 
 /** A second round of four, once. */
 export function moreStudio( studio: string, env: StudioEnv ): { ids: string[]; steps: string } {
 	const run = readRun( studio );
+	refuseDesignSkill( studio );
 	const drawn = run.candidates.filter( ( c ) => ! c.control );
 	if ( drawn.some( ( c ) => c.round > 1 ) ) {
 		throw new StudioError( 'This run has had its second round. Two rounds that give fewer than two designs worth choosing is a result: tell the owner, with the contact sheet.' );

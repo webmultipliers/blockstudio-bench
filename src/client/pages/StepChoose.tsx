@@ -87,6 +87,17 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 						) ) }
 					</ul>
 				) }
+				{ c.measured?.habits && c.measured.habits.length > 0 && (
+					<details className="mt-3 rounded-lg bg-paper p-3 text-sm text-stone-600">
+						<summary className="cursor-pointer font-semibold text-ink">{ c.measured.habits.length === 1 ? '1 common habit spotted' : `${ c.measured.habits.length } common habits spotted` }</summary>
+						<p className="mt-2">Things many AI-made pages share. Not a failure: Claude weighs each one when it refines the design.</p>
+						<ul className="mt-2 space-y-1">
+							{ c.measured.habits.map( ( h ) => (
+								<li key={ h }>• { h }</li>
+							) ) }
+						</ul>
+					</details>
+				) }
 				{ ! c.control && (
 					<div className="mt-6">
 						<p className="text-sm font-semibold">Want something changed?</p>
