@@ -106,9 +106,9 @@ export function TestPanel( { detail, preview, onBack }: { detail: StudioDetail; 
 			{ built && p.state === 'ready' && p.url && (
 				<section className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-black/5">
 					<h2 className="text-sm font-semibold">Get a design review</h2>
-					<p className="mt-1 text-sm text-stone-600">The checks say the site works, not that it looks good. Paste this into the chat and Claude reviews the built pages with a design reviewer, fixes what is weak and tells you what it changed. It keeps the design you picked.</p>
+					<p className="mt-1 text-sm text-stone-600">The checks say the site works, not that it looks good. Start a new Claude chat, not the one that drew and built the site, paste this into it, and Claude reviews the built pages with a design reviewer, fixes what is weak and tells you what it changed. It keeps the design you picked.</p>
 					<div className="mt-3">
-						<CopyBlock text={ reviewPrompt( detail, p.url ) } label="Paste into the chat" rows={ 7 } />
+						<CopyBlock text={ reviewPrompt( detail, p.url ) } label="Paste into a new chat" rows={ 7 } />
 					</div>
 				</section>
 			) }

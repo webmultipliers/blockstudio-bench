@@ -165,3 +165,14 @@ another business: words standing in for facts, headings in two
 fragments, detail invented because detail persuades. *Here:* step 7
 lists what reads as machine-made, with the fix for each, which is always
 the specific thing from the brief (0.13.0).
+
+**A review pasted into the chat that built the site.** Bench's review
+prompt said nothing about which chat to use, so it went into the one
+that had drawn the designs and built the pages: a reviewer that knew the
+work, carrying the whole design run (its designers, critic and refining
+passes, all in the same agent list). The review skill also leaves agents
+of its own behind, which the clean-up missed. *Here:* Bench says to
+start a new chat, the prompt keeps the review to the built pages (one
+critique and one audit per page, no other agents, no commands the
+critique suggests), and the clean-up and the studio's refusal cover the
+skill's agents too (0.13.1).

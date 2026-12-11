@@ -52,4 +52,22 @@ describe( "Bench's skills, cut from the playbook", () => {
 		expect( designSkillAbove( path.join( site, 'designs', 'run' ) ) ).toBeNull();
 		fs.rmSync( site, { recursive: true } );
 	} );
+
+	it( "refuses to draw beside a design skill's leftover agents", () => {
+		const site = fs.mkdtempSync( path.join( os.tmpdir(), 'bench-agents-' ) );
+		const agents = path.join( site, '.claude', 'agents' );
+		fs.mkdirSync( agents, { recursive: true } );
+		fs.writeFileSync( path.join( agents, 'my-own.md' ), '# Mine\n' );
+		expect( designSkillAbove( path.join( site, 'designs', 'run' ) ) ).toBeNull();
+		fs.writeFileSync( path.join( agents, 'impeccable-finish-reviewer.md' ), '# Theirs\n' );
+		expect( designSkillAbove( path.join( site, 'designs', 'run' ) ) ).toBe( path.join( agents, 'impeccable-finish-reviewer.md' ) );
+		fs.rmSync( site, { recursive: true } );
+	} );
+
+	it( 'keeps the design review to the built pages, in a new chat', () => {
+		const review = siteSkills( playbook, file ).find( ( s ) => s.name === 'bench-review' )!.text;
+		expect( review ).toContain( 'Run it in a new session' );
+		expect( review ).toContain( 'start no other agents' );
+		expect( review ).toContain( '.claude/agents/impeccable-*.md' );
+	} );
 } );
