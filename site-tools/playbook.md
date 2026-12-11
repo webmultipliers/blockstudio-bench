@@ -522,6 +522,20 @@ tokens.
 - Keep `pages/stylebook` (private; it is how the owner checks the design).
 - Inner pages carry the concept too, by the rule in step 4. The owner
   judges them as well as the home page.
+- A site whose content is posts (reviews, articles, news): the posts page
+  and a single post are where the main action leads, so they are designed
+  like any page the owner judges, on the grid of the opening, not left to
+  the boilerplate's centred column. A post ends with the site's own way on
+  (the next piece, the way back to the list), not only the theme's
+  previous and next links. Leave `core/comments` out of the single
+  template unless the brief asks for comments, and name that in the
+  assumptions either way: a stock "Leave a Reply" form under a post is
+  the boilerplate speaking.
+- Categories and tags the design relies on (a block that lists sections,
+  a label read from a tag) live in the database, and the theme's deploy
+  does not make them: a fresh install of the zip has none. Each block that
+  reads one works without it, and the report lists every term with its
+  name and slug as setup the live site needs.
 - Links go in `inc/nav.php` (`primary` for the header, `footer`).
 
 ### 7. Write the copy
@@ -606,14 +620,21 @@ photograph stands in (step 5).
 ```sh
 studio check                       # the theme's rules, then the design against design/design.json
 composer check                     # in theme/: theme rules, unit tests, PHPCS, PHPStan
-bash scripts/post-deploy.sh --path=/path/to/wordpress   # in theme/: pages synced
-SITE_URL=http://localhost:8080 WP_PASS=... npx playwright test tests/demo.spec.js
-SITE_URL=http://localhost:8080 npm run lighthouse       # before launch, and after adding images
+studio test                        # once the site runs in Cove: tests/demo.spec.js, desktop and phone
+SITE_URL=https://<slug>.localhost npm run lighthouse   # in theme/, before launch, and after adding images
 ```
 
-The theme's `README.md` (Checks) has the options these commands take, and why
+`studio test` runs the theme's own config and specs with Bench's
+Playwright and axe, against the site as Cove serves it, signed in with
+Cove's link: install nothing in `theme/`, and never report the browser
+tests as "not run because Playwright isn't installed". Until the owner
+has set the site up in Cove (Bench's Test step) it says nothing answers
+there; the tests run after that, in step 10 at the latest. A test that
+fails is fixed in the site, never loosened. The theme's `README.md`
+(Checks) has the options the other commands take, and why
 `tests/theme.spec.js` and its fixtures run in CI or on a throwaway
-install, never on a site you will show anyone. Replace `tests/demo.spec.js` with one `checkPage()`
+install, never on a site you will show anyone (`studio test` leaves it
+out). Replace `tests/demo.spec.js` with one `checkPage()`
 per page the site ships, and one test of the site's main task as a
 visitor does it: from the home page at phone width, follow the main
 action, and assert that the page it leads to carries the fact the visitor
@@ -725,7 +746,10 @@ while a design skill is there, because a designer would load it.
 - `studio check` passes with no findings (no errors and no warnings).
 - The design review (step 9) has been run on the built pages, and each
   finding is fixed or answered in the report.
-- The browser tests pass at desktop and phone width.
+- `studio test` passes: every test in `tests/demo.spec.js` at desktop
+  and phone width. A run that could not start is not a pass: fix what
+  stopped it, or put in the report's first line that the site is not
+  done because its browser tests have not run.
 - Every page from the brief exists in `pages/` and, where it should, in
   `inc/nav.php`.
 - `studio design --credits` has written `pages/credits` (the fonts,

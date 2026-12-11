@@ -12,12 +12,15 @@
  *
  *   studio.js design [--site=DIR] --answers=FILE [--sketch=ID] | --apply | --prune | --credits
  *   studio.js check  [--site=DIR]
+ *   studio.js test   [--site=DIR] [--url=URL] [--spec=tests/x.spec.js ...]
  *   studio.js new-project --site=DIR --name=NAME --slug=SLUG --ns=NS
  *
  * The last three run Bench's PHP tools (site-tools/) on a site's folder:
  * the one holding theme/ and design/. Without --site they work on the
  * folder they are typed in, or the site around it. `check` runs the
- * theme's own scripts/check.php first, then the design check.
+ * theme's own scripts/check.php first, then the design check. `test` runs
+ * the theme's browser tests with Bench's own Playwright against the site
+ * as Cove serves it (src/server/site-test.ts).
  *
  * DESIGN_AGENT, when set, is the command that starts a headless agent in a
  * folder; the steps then print one line per designer and the run is
@@ -45,6 +48,7 @@ const USAGE = `Usage, from any folder:
 From a site's folder (or with --site=DIR):
   ${ env.command } design --answers=FILE [--sketch=ID] | --apply | --prune | --credits | --help
   ${ env.command } check
+  ${ env.command } test   [--url=URL] [--spec=tests/x.spec.js ...]
   ${ env.command } new-project --site=DIR --name=NAME --slug=SLUG --ns=NS`;
 
 const [ command, ...rest ] = process.argv.slice( 2 );
@@ -74,6 +78,19 @@ if ( command === 'check' ) {
 	const theme = spawnSync( 'php', [ 'scripts/check.php' ], { cwd: path.join( site, 'theme' ), stdio: 'inherit' } );
 	const design = php( 'check.php', [ `--site=${ site }` ] );
 	process.exit( theme.status === 0 && design === 0 ? 0 : 1 );
+}
+
+if ( command === 'test' ) {
+	const { values: t } = parseArgs( { args: rest, options: { site: { type: 'string' }, url: { type: 'string' }, spec: { type: 'string', multiple: true } }, allowPositionals: false } );
+	const { runSiteTests, SiteTestError } = await import( '../src/server/site-test.js' );
+	try {
+		const result = await runSiteTests( { site: siteFrom( t.site ? [ `--site=${ t.site }` ] : [] ), url: t.url, specs: t.spec, onLine: ( line ) => console.log( line ) } );
+		console.log( `\n${ result.summary }` );
+		process.exit( result.ok ? 0 : 1 );
+	} catch ( error ) {
+		console.error( error instanceof SiteTestError ? error.message : String( ( error as Error ).stack ?? error ) );
+		process.exit( 1 );
+	}
 }
 
 const { values } = parseArgs( {

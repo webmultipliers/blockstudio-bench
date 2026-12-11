@@ -343,8 +343,11 @@ gets one more question naming each, never a site that says "coming soon"
 needs in \`theme/\`, and run \`studio check\` (the theme's own check, then
 the design against \`design/design.json\`) until it passes. Then Bench
 lets the owner run the site in a local WordPress and download the theme
-as a zip. When they ask for the design review, follow \`bench-review\`
-(the playbook's step 9) on the pages that local site serves.
+as a zip. Once the site runs there, \`studio test\` runs the theme's
+browser tests (\`tests/demo.spec.js\`, desktop and phone) against it
+with Bench's own Playwright: nothing to install in \`theme/\`. When they
+ask for the design review, follow \`bench-review\` (the playbook's step
+9) on the pages that local site serves.
 
 Commit in \`theme/\` on its current branch without relying on the
 owner's git setup (signing, hooks), as Bench does:

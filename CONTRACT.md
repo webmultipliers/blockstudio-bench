@@ -109,6 +109,7 @@ And on the owner's request in step 6 (never on its own):
 | `cove wp <slug> theme activate <slug>`, `cove wp <slug> rewrite structure /%postname%/` | What the theme's README asks of a local WordPress. |
 | `bash scripts/post-deploy.sh --path=<cove path>`, in `theme/`, with `WP_CLI="cove wp <slug>"` | The theme's own deploy: the site title from `scripts/deploy.json`, then the pages. Run again by **Update pages**. |
 | `cove login <slug> --plain` | A one-time sign-in link for WordPress admin. |
+| `studio test`: Bench's `@playwright/test` (the version the theme pins) on the theme's `playwright.config.js` and `tests/demo.spec.js`, through a config in a temporary folder | The site's browser tests at desktop and phone against `https://<slug>.localhost` (certificate errors ignored; signed in with `cove login`, not the theme's password sign-in). NODE_PATH points at Bench's node_modules so the theme's specs find Playwright and axe; a theme with its own `node_modules` runs its own copy. Writes nothing in the theme. Typed by Claude or the owner, never run by Bench on its own. |
 | Playwright's Chromium (Bench's own), 1200×900, at `https://<slug>.localhost/` (certificate errors ignored: Cove's local authority) or else the picked sketch with outside requests blocked | Writes `theme/screenshot.png`, the only file Bench writes in the theme outside `pick`. After Set up / Update pages, and before a zip. A failure is logged and the old picture kept. |
 
 **Files Bench reads**:

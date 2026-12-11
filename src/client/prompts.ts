@@ -91,5 +91,5 @@ export function reviewPrompt( detail: StudioDetail, url: string ): string {
 
 Work in ${ w.site }. Read its CLAUDE.md, then follow step 9 ("Review the design") of the bench-review skill (${ w.site }/.claude/skills/bench-review/SKILL.md; read that file if this session has not loaded the skill) exactly: install the review skill it names, review the home page and the page the main action leads to at desktop and phone width, fix what it says to fix the theme's way, and keep what is a decision of the design I picked. Don't restyle anything I chose, and ask me before a fix that changes what I saw in the sketch.
 
-When \`studio check\` passes again, remove the skill as that step says and tell me, in plain words: what the review found, what you fixed, and what you kept and why.`;
+When \`studio check\` passes again, run \`studio test\` (the site's browser tests, desktop and phone, against ${ url }) and fix what fails. Then remove the skill as that step says and tell me, in plain words: what the review found, what you fixed, what you kept and why, and how many browser tests passed and failed.`;
 }
