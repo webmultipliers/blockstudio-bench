@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { STEPS } from '../wizard';
 
 export function Button( { tone = 'primary', className = '', ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'primary' | 'secondary' | 'ghost' } ) {
 	const tones = {
@@ -17,7 +18,7 @@ export function Card( { className = '', children }: { className?: string; childr
 export function StepHeader( { n, title, children }: { n: number; title: string; children?: React.ReactNode } ) {
 	return (
 		<header className="mb-6">
-			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step { n } of 6</p>
+			<p className="text-xs font-semibold tracking-widest text-accent uppercase">Step { n } of { STEPS.length }</p>
 			<h1 className="mt-1 text-2xl font-semibold tracking-tight">{ title }</h1>
 			{ children && <div className="mt-2 max-w-2xl text-sm leading-relaxed text-stone-600">{ children }</div> }
 		</header>

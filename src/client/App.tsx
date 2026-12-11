@@ -9,9 +9,10 @@ import { useBenchEvents } from './events';
 import { StartCanvas, StartPanel } from './pages/StepStart';
 import { ChooseCanvas, ChoosePanel } from './pages/StepChoose';
 import { StepDraw } from './pages/StepDraw';
-import { BuildCanvas, BuildPanel } from './pages/StepBuild';
-import { ReviewCanvas, ReviewPanel } from './pages/StepReview';
-import { TestCanvas, TestPanel } from './pages/StepTest';
+import { ProposeCanvas, ProposePanel } from './pages/StepPropose';
+import { BuildPanel } from './pages/StepBuild';
+import { ReviewPanel, SiteCanvas } from './pages/StepReview';
+import { ExportPanel } from './pages/StepExport';
 import { STEPS, hasChosen, loadChosen, saveChosen, stepOf, type Step } from './wizard';
 
 /** Where you are lives in the address: #/ (sites), #/acme (a site), #/acme/81734 (a design run). */
@@ -50,16 +51,18 @@ const ICONS: Record<Step, React.ReactNode> = {
 	4: <path d="M4 12l16-8-6 16-3-6z M11 14l9-10" />,
 	5: (
 		<>
-			<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-			<circle cx="12" cy="12" r="3" />
+			<rect x="3" y="13" width="8" height="7" rx="1" />
+			<rect x="13" y="13" width="8" height="7" rx="1" />
+			<rect x="8" y="4" width="8" height="7" rx="1" />
 		</>
 	),
 	6: (
 		<>
-			<rect x="3" y="4" width="18" height="16" rx="2" />
-			<path d="M3 8h18 M10 11.5v5l4.5-2.5z" />
+			<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+			<circle cx="12" cy="12" r="3" />
 		</>
 	),
+	7: <path d="M12 4v11 M7.5 10.5 12 15l4.5-4.5 M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" />,
 };
 
 /** The steps as a full-height icon bar down the left edge, like an app's main navigation. */
@@ -71,10 +74,11 @@ function Rail( { step, reachable, onPick }: { step: Step; reachable: Step; onPic
 			</a>
 			<ol className="flex w-full flex-1 flex-col gap-1 px-2">
 				{ STEPS.map( ( s ) => {
-					const state = s.n === step ? 'now' : s.n <= reachable ? 'done' : 'later';
+					// Steps before the furthest one reached are done; that one is open but not ticked.
+					const state = s.n === step ? 'now' : s.n < reachable ? 'done' : s.n === reachable ? 'open' : 'later';
 					return (
 						<li key={ s.n }>
-							<button type="button" title={ `${ s.n }. ${ s.title }` } disabled={ state === 'later' } aria-current={ state === 'now' ? 'step' : undefined } onClick={ () => onPick( s.n ) } className={ `group relative flex w-full flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition ${ state === 'now' ? 'bg-accent-soft text-accent' : state === 'done' ? 'text-stone-600 hover:bg-black/[0.04] hover:text-ink' : 'text-stone-300' } disabled:cursor-default` }>
+							<button type="button" title={ `${ s.n }. ${ s.title }` } disabled={ state === 'later' } aria-current={ state === 'now' ? 'step' : undefined } onClick={ () => onPick( s.n ) } className={ `group relative flex w-full flex-col items-center gap-1 rounded-xl py-2.5 text-[11px] font-medium transition ${ state === 'now' ? 'bg-accent-soft text-accent' : state === 'done' || state === 'open' ? 'text-stone-600 hover:bg-black/[0.04] hover:text-ink' : 'text-stone-300' } disabled:cursor-default` }>
 								<svg viewBox="0 0 24 24" aria-hidden="true" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
 									{ ICONS[ s.n ] }
 								</svg>
@@ -108,7 +112,7 @@ function Shell( { crumbs, children, lines }: { crumbs?: React.ReactNode; childre
 	);
 }
 
-const STAGE: Record<string, string> = { none: 'Next: tell Claude about it', drawing: 'Claude is drawing designs', choose: 'Next: choose a design', picked: 'Design chosen: building with Claude' };
+const STAGE: Record<string, string> = { none: 'Next: tell Claude about it', drawing: 'Claude is drawing designs', choose: 'Next: choose a design', picked: 'Design chosen: proposal and build with Claude' };
 
 /** Home: your sites, each with a picture and where it stands, and a new one. */
 function Home( { report, sites, onCreated }: { report: ProjectReport; sites: SiteSummary[]; onCreated: ( slug: string ) => void } ) {
@@ -416,9 +420,11 @@ export function App() {
 	}
 
 	const auto = stepOf( detail, chosen );
-	// Step 4 opens when you ask for it (Build, or the rail once a pick exists), never by itself;
-	// 5 and 6 open as soon as Claude's sketches land and the design is applied.
-	const step: Step = view === 4 && auto >= 3 && chosen ? 4 : view && view <= auto ? view : ( ( auto >= 5 ? auto : Math.min( auto, 3 ) ) as Step );
+	// Each step opens as soon as what it waits for is on disk: 4 once your pick is sent (and stays
+	// there while Claude sketches), 5 when the proposal is applied, 6 when the site checks pass.
+	// 7 (Export) is reachable from then on but only opens when you pick it.
+	const landing: Step = auto === 7 ? 6 : auto;
+	const step: Step = view === 4 && auto >= 3 && chosen ? 4 : view && view <= auto ? view : landing;
 	const continueToBuild = async () => {
 		if ( ! detail || ! chosen ) {
 			return;
@@ -447,9 +453,10 @@ export function App() {
 					{ error && <div className="mb-4"><Alert>{ error }</Alert></div> }
 					{ detail && step === 2 && <StepDraw detail={ detail } /> }
 					{ detail && step === 3 && <ChoosePanel detail={ detail } chosen={ chosen } setChosen={ setChosen } focus={ focus } setFocus={ setFocus } onContinue={ () => void continueToBuild() } /> }
-					{ detail && step === 4 && picked && <BuildPanel detail={ detail } chosen={ picked } onBack={ () => setView( 3 ) } /> }
-					{ detail && step === 5 && <ReviewPanel detail={ detail } onBack={ () => setView( 4 ) } /> }
-					{ detail && step === 6 && <TestPanel detail={ detail } preview={ preview } onBack={ () => setView( 5 ) } /> }
+					{ detail && step === 4 && picked && <ProposePanel detail={ detail } chosen={ picked } onBack={ () => setView( 3 ) } /> }
+					{ detail && step === 5 && <BuildPanel detail={ detail } onBack={ () => setView( 4 ) } /> }
+					{ detail && step === 6 && <ReviewPanel detail={ detail } preview={ preview } onBack={ () => setView( 5 ) } /> }
+					{ detail && step === 7 && <ExportPanel detail={ detail } onBack={ () => setView( 6 ) } /> }
 				</>
 			}
 			canvas={
@@ -457,9 +464,10 @@ export function App() {
 					{ ! detail && ! error && <p className="text-stone-500">Loading…</p> }
 					{ detail && step === 2 && <ChooseCanvas detail={ detail } chosen={ null } focus={ null } setFocus={ () => undefined } /> }
 					{ detail && step === 3 && <ChooseCanvas detail={ detail } chosen={ chosen } focus={ focus } setFocus={ setFocus } onChoose={ ( id ) => setChosen( chosen === id ? null : id ) } /> }
-					{ detail && step === 4 && picked && <BuildCanvas detail={ detail } chosen={ picked } /> }
-					{ detail && step === 5 && <ReviewCanvas detail={ detail } /> }
-					{ detail && step === 6 && <TestCanvas detail={ detail } preview={ preview } /> }
+					{ detail && step === 4 && picked && <ProposeCanvas detail={ detail } chosen={ picked } /> }
+					{ detail && step === 5 && picked && <ProposeCanvas detail={ detail } chosen={ picked } /> }
+					{ detail && step === 6 && <SiteCanvas detail={ detail } preview={ preview } /> }
+					{ detail && step === 7 && <SiteCanvas detail={ detail } preview={ preview } idle="The site shows here while it runs in Cove (step 6). You don't need it running to export." /> }
 				</>
 			}
 		/>

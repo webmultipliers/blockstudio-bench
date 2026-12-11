@@ -101,7 +101,7 @@ export function projectRoutes( ctx: BenchContext ): Hono {
 		return c.json( { url: await ctx.previews.login( meta.slug, paths.theme ) } );
 	} );
 
-	// Step 6: the theme as a zip to upload to any WordPress.
+	// Step 7: the theme as a zip to upload to any WordPress.
 	app.get( '/sites/:slug/theme.zip', async ( c ) => {
 		const { meta, paths } = readySite( c.req.param( 'slug' ) );
 		await built( paths.root );

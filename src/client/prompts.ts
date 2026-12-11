@@ -58,10 +58,10 @@ My choice in Bench is my pick, so write one proposal, from that design only:
 2. Write the proposal as that skill says (concept, tokens, header, home sections, inner pages) as ${ w.site }/design/answers.json, and draw its sketch with \`studio design --answers=design/answers.json --sketch=${ chosen }\`. Bench shows design/${ chosen }.html to me as soon as it is written.
 3. Write ${ w.run }/PROPOSAL.md for me, in plain words: what a visitor sees first, the layout, the home sections, type and imagery, what you assumed, and a "## Questions" section with only what you need from me before building (how people get in touch, missing facts). Bench shows it beside the sketch.
 
-Then ask me those questions here, in one short message. When I've answered and said go ahead, follow the bench-build skill (${ w.site }/.claude/skills/bench-build/SKILL.md): apply it with \`studio design --answers=design/answers.json\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Bench then lets me try the site in a local WordPress.`;
+Then ask me those questions here, in one short message. When I've answered and said go ahead, follow the bench-build skill (${ w.site }/.claude/skills/bench-build/SKILL.md): apply it with \`studio design --answers=design/answers.json\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Bench then lets me review the site in a local WordPress.`;
 }
 
-/** Step 5: go ahead with the proposal once the owner has answered Claude's questions. */
+/** Step 4: go ahead with the proposal once the owner has answered Claude's questions. */
 export function approvePrompt( detail: StudioDetail, name: string, answers: string ): string {
 	const w = where( detail );
 	const said = answers.trim();
@@ -73,7 +73,7 @@ ${ said }` : '' }
 Read ${ w.site }/CLAUDE.md for the \`studio\` command and follow the bench-build skill (${ w.site }/.claude/skills/bench-build/SKILL.md; read that file if this session has not loaded the skill). From ${ w.site }, apply it with \`studio design --answers=<its file>\`, build the blocks and pages it needs in ${ w.theme }, and run \`studio check\` until it passes. Commit the work in ${ w.theme } when the check passes, and tell me in one line when it is done.`;
 }
 
-/** Step 5: change the proposal's sketch before building. */
+/** Step 4: change the proposal's sketch before building. */
 export function reviseProposalPrompt( detail: StudioDetail, name: string, change: string ): string {
 	const w = where( detail );
 	return `Change the proposal for ${ w.name } before building it.

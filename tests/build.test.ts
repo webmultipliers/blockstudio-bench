@@ -256,11 +256,16 @@ describe( 'the wizard after a pick', () => {
 			title: 'Ash',
 		} ) as unknown as StudioDetail;
 
-	it( 'moves to review when a sketch lands, and to trying the site once it is applied', () => {
-		expect( stepOf( detail( { proposal: null, note: null, applied: false } ), 't3' ) ).toBe( 4 );
-		expect( stepOf( detail( { proposal: sketch, note: null, applied: false } ), null ) ).toBe( 5 );
-		expect( stepOf( detail( { proposal: sketch, note: null, applied: true } ), null ) ).toBe( 6 );
-		expect( stepOf( detail( { proposal: sketch, note: null, applied: true }, null ), null ) ).toBe( 3 );
+	it( 'keeps the proposal in one step, builds once it is applied, and reviews and exports once the checks pass', () => {
+		// Sent to Claude, then sketched: both are step 4, Propose.
+		expect( stepOf( detail( { proposal: null, note: null, applied: false, ready: null } ), 't3' ) ).toBe( 4 );
+		expect( stepOf( detail( { proposal: sketch, note: null, applied: false, ready: null } ), null ) ).toBe( 4 );
+		// Applied: step 5, Build, until the site check passes.
+		expect( stepOf( detail( { proposal: sketch, note: null, applied: true, ready: null } ), null ) ).toBe( 5 );
+		expect( stepOf( detail( { proposal: sketch, note: null, applied: true, ready: { passed: false, problems: [ 'x' ] } } ), null ) ).toBe( 5 );
+		// Passed: Review and Export are both open.
+		expect( stepOf( detail( { proposal: sketch, note: null, applied: true, ready: { passed: true, problems: [] } } ), null ) ).toBe( 7 );
+		expect( stepOf( detail( { proposal: sketch, note: null, applied: true, ready: null }, null ), null ) ).toBe( 3 );
 	} );
 
 	it( 'asks for one proposal from the design chosen, sketched under its id', () => {

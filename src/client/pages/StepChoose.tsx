@@ -130,8 +130,8 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 
 	return (
 		<div className="flex h-full flex-col">
-			<StepHeader n={ 3 } title="Choose a direction">
-				<p>Click a design to see it full size on desktop and phone, or to ask Claude for changes. Choose the one to build, then press Build. ★ marks the critic's picks: the strongest designs that differ most from each other.</p>
+			<StepHeader n={ 3 } title="Choose a design">
+				<p>Click a design to see it full size on desktop and phone, or to ask Claude for changes. Choose the one you want, then send it to Claude. ★ marks the critic's picks: the strongest designs that differ most from each other.</p>
 			</StepHeader>
 			{ record.critic?.apart && <p className="-mt-2 mb-4 rounded-lg bg-accent-soft p-3 text-sm text-indigo-950">{ record.critic.apart }</p> }
 			<div className="space-y-2">
@@ -159,7 +159,7 @@ export function ChoosePanel( { detail, chosen, setChosen, focus, setFocus, onCon
 			<div className="mt-auto border-t border-black/5 pt-4">
 				<p className="mb-2 text-sm text-stone-600">{ chosen ? `Chosen: ${ nameOf( chosen ) }` : 'Nothing chosen yet.' }</p>
 				<Button className="w-full" disabled={ ! chosen } onClick={ onContinue }>
-					Build with Claude →
+					Send it to Claude →
 				</Button>
 			</div>
 		</div>

@@ -1,20 +1,23 @@
 import type { StudioDetail } from '../shared/types';
 
-export type Step = 1 | 2 | 3 | 4 | 5 | 6;
+export type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
+/** One job per step, in the order the work happens. */
 export const STEPS: { n: Step; title: string; short: string; blurb: string }[] = [
 	{ n: 1, title: 'Tell Claude about the site', short: 'Brief', blurb: 'In the chat panel' },
 	{ n: 2, title: 'Claude draws first screens', short: 'Draw', blurb: 'Shown here as they land' },
-	{ n: 3, title: 'Choose a direction', short: 'Choose', blurb: 'Pick one' },
-	{ n: 4, title: 'Hand it to Claude', short: 'Hand off', blurb: 'Claude sketches the proposal' },
-	{ n: 5, title: 'Review the proposal', short: 'Review', blurb: 'Answer what Claude asks' },
-	{ n: 6, title: 'Try the site', short: 'Try it', blurb: 'Run it here, or download it' },
+	{ n: 3, title: 'Choose a design', short: 'Choose', blurb: 'Pick one' },
+	{ n: 4, title: 'Settle the proposal', short: 'Propose', blurb: 'Claude turns your pick into a proposal; you approve it' },
+	{ n: 5, title: 'Claude builds the site', short: 'Build', blurb: 'Until the site checks pass' },
+	{ n: 6, title: 'Try and review the site', short: 'Review', blurb: 'In Cove, with a design review' },
+	{ n: 7, title: 'Export the theme', short: 'Export', blurb: 'A zip for any WordPress' },
 ];
 
 /**
- * Where a run stands, from what is on disk: drawn and measured means it is
- * time to choose; picked means hand it over; sketches in the theme mean
- * review them; a proposal applied means the site can be tried.
+ * How far a run has got, from what is on disk: drawn and measured means it
+ * is time to choose; picked means the proposal (sent, sketched, approved);
+ * a proposal applied means Claude is building; the site check passing means
+ * it can be reviewed and exported (7 is reachable, 6 is where it opens).
  */
 export function stepOf( detail: StudioDetail | null, chosen: string | null ): Step {
 	if ( ! detail ) {
@@ -25,12 +28,12 @@ export function stepOf( detail: StudioDetail | null, chosen: string | null ): St
 		return 2;
 	}
 	if ( detail.record.picked && detail.build?.applied ) {
-		return 6;
+		return detail.build.ready?.passed ? 7 : 5;
 	}
 	if ( detail.record.picked && detail.build?.proposal ) {
-		return 5;
+		return 4;
 	}
-	// Handed over already: the theme's pick is the design chosen here.
+	// Sent to Claude already: the theme's pick is the design chosen here.
 	return detail.record.picked && chosen === detail.record.picked ? 4 : 3;
 }
 
