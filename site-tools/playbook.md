@@ -707,11 +707,20 @@ owner's machine. It asks for a `PRODUCT.md`: write it yourself, in the
 site's folder, from the brief and `design/design.json`, and do not ask
 the owner again for what they already said.
 
-Then run two of its commands on the pages as Cove serves them, the home
-page first, then the page the main action leads to, each at desktop and
-phone width:
+Run it in a new session, not the one that drew or built the site: the
+review is worth having because the reviewer did not build the pages, and
+a session that drew the designs still carries the design run (its
+designers, critic and refining passes) and goes back to it. This step
+reviews the built pages and nothing else: no design is drawn, rolled,
+refined or judged.
 
-- `/impeccable critique <url>`: a scored review, with what to fix first;
+Then run two of its commands on the pages as Cove serves them, once per
+page, the home page first, then the page the main action leads to, each
+run covering desktop and phone width (four runs in all):
+
+- `/impeccable critique <url>`: a scored review, with what to fix first.
+  It starts two reviewers of its own (a design review and the detector),
+  which is how it stays fair; start no other agents.
 - `/impeccable audit <url>`: accessibility, performance, theming and
   responsive behaviour.
 
@@ -719,8 +728,10 @@ If the session does not know `/impeccable`, read
 `.claude/skills/impeccable/SKILL.md` and follow what it says for those
 two commands. Only those two, and `polish` at the end: its commands that
 restyle a page (`bolder`, `quieter`, `colorize`, `overdrive`, `live`,
-anything that starts new work) would replace the design the owner
-picked.
+`shape`, anything that starts new work) would replace the design the
+owner picked. The critique ends with questions and suggested commands:
+answer the questions yourself by the rules below, and run none of the
+commands it suggests.
 
 A finding is advice, weighed against the design:
 
@@ -737,9 +748,10 @@ A finding is advice, weighed against the design:
 
 Run `studio check` again, look at the pages again in Cove, and write in
 the report what the review found, what was fixed and what was kept and
-why. Then delete what the step installed (`.claude/skills/impeccable`
-and `.impeccable/` in the site's folder): the studio refuses to draw
-while a design skill is there, because a designer would load it.
+why. Then delete what the step installed (`.claude/skills/impeccable`,
+its agents `.claude/agents/impeccable-*.md`, and `.impeccable/` in the
+site's folder, and `~/.impeccable` if the install made it): the studio refuses to draw while a design skill or its
+agents are there, because a designer would load them.
 
 ### 10. Done
 

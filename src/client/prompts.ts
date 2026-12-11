@@ -84,12 +84,16 @@ ${ change.trim() }
 Update its answers file and redraw the sketch with \`studio design --answers=<its file> --sketch=${ name }\`, from ${ w.site } (Bench shows ${ w.site }/design/${ name }.html again when it changes), update ${ w.run }/PROPOSAL.md to match, and tell me in one line what changed. Don't apply it yet.`;
 }
 
-/** Step 6: a design review of the built pages by a reviewer that did not build them (the playbook's step 9). */
+/**
+ * Step 6: a design review of the built pages by a reviewer that did not build them (the playbook's step 9).
+ * Meant for a new chat: pasted into the chat that drew and built the site, it inherits that chat's
+ * design run and its agents, and the review is no longer by someone who did not build the pages.
+ */
 export function reviewPrompt( detail: StudioDetail, url: string ): string {
 	const w = where( detail );
-	return `Review the design of ${ w.name }'s built site, which is running at ${ url }.
+	return `Review the design of ${ w.name }'s built site, which is running at ${ url }. This is a review of the built pages only: don't draw, roll, refine or judge designs, don't open the design run in ${ w.site }/designs/, and don't use the bench-propose or bench-build skills.
 
-Work in ${ w.site }. Read its CLAUDE.md, then follow step 9 ("Review the design") of the bench-review skill (${ w.site }/.claude/skills/bench-review/SKILL.md; read that file if this session has not loaded the skill) exactly: install the review skill it names, review the home page and the page the main action leads to at desktop and phone width, fix what it says to fix the theme's way, and keep what is a decision of the design I picked. Don't restyle anything I chose, and ask me before a fix that changes what I saw in the sketch.
+Work in ${ w.site }. Read its CLAUDE.md, then follow step 9 ("Review the design") of the bench-review skill (${ w.site }/.claude/skills/bench-review/SKILL.md; read that file if this session has not loaded the skill) exactly: install the review skill it names, run its critique and its audit once per page, on the home page and on the page the main action leads to, each run covering desktop and phone width (four runs in all). The critique starts its own two reviewers; start no other agents. Answer the questions it ends with yourself, by the rules in step 9, and run none of the other commands it suggests. Fix what step 9 says to fix the theme's way, and keep what is a decision of the design I picked. Don't restyle anything I chose, and ask me before a fix that changes what I saw in the sketch.
 
-When \`studio check\` passes again, run \`studio test\` (the site's browser tests, desktop and phone, against ${ url }) and fix what fails. Then remove the skill as that step says and tell me, in plain words: what the review found, what you fixed, what you kept and why, and how many browser tests passed and failed.`;
+When \`studio check\` passes again, run \`studio test\` (the site's browser tests, desktop and phone, against ${ url }) and fix what fails. Then remove what the skill installed as that step says and tell me, in plain words: what the review found, what you fixed, what you kept and why, and how many browser tests passed and failed.`;
 }

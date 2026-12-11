@@ -82,6 +82,12 @@ export function designSkillAbove( dir: string ): string | null {
 			if ( found ) {
 				return found;
 			}
+			// A skill's installer can leave agents of its own beside it (Impeccable's `impeccable-*.md`), which a session can start just as well.
+			const agents = path.join( at, home, 'agents' );
+			const agent = fs.existsSync( agents ) ? fs.readdirSync( agents ).find( ( file ) => DESIGN_SKILLS.some( ( name ) => file.startsWith( `${ name }-` ) || file === `${ name }.md` ) ) : undefined;
+			if ( agent ) {
+				return path.join( agents, agent );
+			}
 		}
 		const up = path.dirname( at );
 		if ( up === at ) {
@@ -94,7 +100,7 @@ export function designSkillAbove( dir: string ): string | null {
 function refuseDesignSkill( studio: string ): void {
 	const skill = designSkillAbove( studio );
 	if ( skill ) {
-		throw new StudioError( `A design skill is installed at ${ skill }. A designer started in this run would load it and draw its taste, not this site. Delete that folder, then run this again; the playbook's review step (step 9) puts the skill back when the site is built.` );
+		throw new StudioError( `A design skill is installed at ${ skill }. A designer started in this run would load it and draw its taste, not this site. Delete it, then run this again; the playbook's review step (step 9) puts the skill back when the site is built.` );
 	}
 }
 
