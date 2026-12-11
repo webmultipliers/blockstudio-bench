@@ -729,7 +729,7 @@ Run `studio check` again, look at the pages again in Cove, and write in
 the report what the review found, what was fixed and what was kept and
 why. Then delete what the step installed (`.claude/skills/impeccable`,
 its agents `.claude/agents/impeccable-*.md`, and `.impeccable/` in the
-site's folder): the studio refuses to draw while a design skill or its
+site's folder, and `~/.impeccable` if the install made it): the studio refuses to draw while a design skill or its
 agents are there, because a designer would load them.
 
 ### 10. Done
