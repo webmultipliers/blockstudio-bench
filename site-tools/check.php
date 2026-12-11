@@ -219,7 +219,7 @@ foreach ( $files( '#^pages/.+\.(php|html|md)$#' ) as $path ) {
 	}
 }
 
-// A number written in a page (`lit="2"`) is stored by Blockstudio as a JSON
+// A number written in a page (`columns="2"`) is stored by Blockstudio as a JSON
 // number, and the boilerplate's Blocks\text() up to v0.15.1 reads only
 // strings, so the block sees an empty field and silently falls back to its
 // default. Until the theme's text() reads numbers, a numeric page attribute
