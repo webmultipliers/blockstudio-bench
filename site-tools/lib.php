@@ -1176,6 +1176,30 @@ function placeholder_contact( string $value ): bool {
 }
 
 /**
+ * Copy that stands in for a fact the owner has not given: "Date coming
+ * soon", "Names coming soon", "TBA", "goes up here", lorem ipsum. Each is
+ * a promise the page cannot keep, so a page carrying one is not finished,
+ * however good it looks, and every other check can pass with one on the
+ * page the main action leads to (lessons.md). Rail 8 is to
+ * leave an unknown fact out, not to say it is missing.
+ *
+ * @param string $source A page, block template or block.json.
+ * @return list<string> The stand-ins found, as written, once each.
+ */
+function stand_ins( string $source ): array {
+	$found = [];
+	$any   = '/\b(?:coming\s+soon|(?:dates?|names?|details?|line-?up|address|hours|times?)\s+(?:coming(?:\s+soon)?|to\s+come|to\s+follow|soon)\b|to\s+be\s+(?:announced|confirmed|decided|added)|lorem\s+ipsum|goes\s+up\s+(?:right\s+)?here|placeholder\s+(?:text|copy|name))/i';
+	if ( preg_match_all( $any, $source, $m ) ) {
+		$found = $m[0];
+	}
+	// Upper case only: "tba" and "tbd" are rarely anything else, but stay strict.
+	if ( preg_match_all( '/\bTB[ACD]\b/', $source, $m ) ) {
+		$found = array_merge( $found, $m[0] );
+	}
+	return array_values( array_unique( array_map( static fn ( string $s ): string => (string) preg_replace( '/\s+/', ' ', $s ), $found ) ) );
+}
+
+/**
  * The style.css Description for a designed site: what the business is, from
  * design.json site.business, on one line, with nothing that would end the
  * comment it sits in.

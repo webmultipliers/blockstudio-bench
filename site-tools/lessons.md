@@ -124,3 +124,39 @@ without its credits page.
 **Copy states facts.** No invented social proof, no customer counts
 until there is a source, no filler. A fact the brief does not hold is a
 question for the owner, not a sentence to make up.
+
+**A gap printed is not a gap left out.** A build can pass `studio
+check`, the theme's check, the browser tests and Lighthouse while its
+main action leads to "Date coming soon" and its inner pages are lists of
+"Names coming soon". The brief lacked the facts, a go-ahead came without
+them, and "mark the gap" read as permission to print it; the main-task
+test asserted a heading a stand-in also has. *Here:* `studio check`
+fails on copy that stands in for a fact (`Design\stand_ins()`), the
+playbook asks for the facts the main action needs before the build and
+once more on a bare go-ahead, and the main-task test asserts the fact
+itself (0.11.2).
+
+**Commit without the owner's git setup.** A signing key in a locked
+password manager stops `git commit`, and work left staged on a side
+branch is work the owner has to rescue. *Here:* site work is committed
+the way Bench makes a new site's first commit, with signing and hooks
+off for that one command (0.11.2).
+
+**Set up in Cove stopped before the pages.** `wp rewrite structure`
+flushes hard by re-running WP-CLI as a child of the PHP running it; under
+Cove that PHP is FrankenPHP, which refuses and exits 1 after the
+structure is set. Set up stopped before the theme's deploy and left the
+theme active with no pages, no front page and dead links, and after a
+restart Bench called it ready because the theme link was in place.
+*Here:* Bench sets `permalink_structure` with `wp option update`, runs
+the deploy, then `wp rewrite flush` (soft), and calls a site ready only
+when its front page is a page (0.11.2).
+
+**A number in a page is a number in the block.** Blockstudio stores a
+page's attributes as JSON, so `lit="2"` written in a page reaches the
+block as the int 2, and the boilerplate's `Blocks\text()` (v0.15.1)
+reads only strings: the block silently falls back to its default. No
+check renders a page, so nothing saw it until the site was opened in
+WordPress. *Here:* `studio check` fails on a numeric page attribute while
+the theme's `text()` reads only strings, and Done asks for the site seen
+in Cove (0.11.2).

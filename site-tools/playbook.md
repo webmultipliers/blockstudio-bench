@@ -48,7 +48,9 @@ because a site built without them fails late and expensively.
 8. **Copy states facts.** No invented testimonials, client logos, awards,
    counts, prices, opening hours, addresses or quotes, and no stock photos.
    An empty-looking section is not a reason to make one up: leave it out,
-   or write copy that is true without a source and mark the gap.
+   or write copy that is true without a source. Never print the gap
+   itself ("Date coming soon", "Names coming soon", "TBA"): a visitor
+   reads it as a site that is not finished, and `studio check` fails on it.
 9. **Done means green**: `studio check` and the browser tests pass. A
    site that looks right and has not been checked is not done.
 
@@ -524,6 +526,25 @@ tokens.
 
 ### 7. Write the copy
 
+#### Facts before the build
+
+Before writing a block, list the facts the main action needs: what a
+visitor must find on the page it leads to to do what they came for (the
+date and hours for an event, the prices and booking link for a class,
+the address and opening hours for a shop), and how they get in touch.
+Each one is either in the brief or the owner's answers, or it is a
+question in `PROPOSAL.md`'s `## Questions`.
+
+When the owner says go ahead without answering them, ask once more,
+naming each fact the main action needs and what the page will lack
+without it. Do not build stand-ins for them. If they still have none:
+
+- leave each unknown out, and the section or page whose point it is
+  (a list page with nothing to list is not a page);
+- say plainly, in the report and its first line, that the site is a
+  draft: which facts are missing and which page cannot do its job yet.
+  The checks passing does not make it done (step 9).
+
 In the seed's `voice`, everywhere: short paragraphs, concrete words, the
 business name spelled the same way. Specific advice the brief did not give
 (care instructions, timings, measurements) goes in the seed's
@@ -559,9 +580,11 @@ The theme's `README.md` (Checks) has the options these commands take, and why
 install, never on a site you will show anyone. Replace `tests/demo.spec.js` with one `checkPage()`
 per page the site ships, and one test of the site's main task as a
 visitor does it: from the home page at phone width, follow the main
-action, and assert that the page it leads to says what to do and shows
-the approved way to get in touch (the `mailto:`, `tel:` or form from
-`site.contact`). A site whose point is reading tests finding the piece
+action, and assert that the page it leads to carries the fact the visitor
+came for (the date itself, the price itself, not a heading above where
+it would go) and shows the approved way to get in touch (the `mailto:`,
+`tel:` or form from `site.contact`). A test that passes on a page saying
+"coming soon" tests nothing. A site whose point is reading tests finding the piece
 instead; keep `tests/theme.spec.js` (a template you add
 gets one line in its list).
 
@@ -586,6 +609,7 @@ file. The fix is always in the seed or the page, never in the check:
 | `has the markup of the boilerplate's x` | a reference block copied and renamed | Design the block from the concept, or reuse `x` as it is with a reason |
 | `still the boilerplate on palette and type` (or home) | the site is too close to the boilerplate | See below |
 | `[write: ...] placeholders` | scaffolded copy left | Write it, or remove the section |
+| `stands in for a fact the owner has not given` | "coming soon", "TBA", "goes up here" in a page or block | Ask the owner (step 7, "Facts before the build"); until then leave the fact, and the section that is only about it, out |
 
 ### How different is different
 
@@ -617,6 +641,19 @@ look at the sketches are for.
 - A person who has not read the seed can finish the site's main task
   from the home page on a phone. A main action that leads nowhere useful
   is not done, whatever the checks say.
+- The site has been looked at as a visitor sees it, in Cove (Bench's
+  step 6, which runs the theme's `post-deploy.sh`, so the pages and the
+  front page are the deploy's), every page at desktop and phone width.
+- The work is committed in `theme/`, on its current branch, in a way that
+  does not depend on the owner's global git setup (a signing key in a
+  locked password manager, hooks):
+
+  ```sh
+  git add -A && git -c commit.gpgsign=false commit --no-gpg-sign --no-verify -m "..."
+  ```
+
+  This is the same commit Bench makes for a new site. Never leave work
+  staged on a side branch for the owner to commit.
 - The busiest inner page, or the page the main action leads to, has been
   looked at beside the sketch at a narrow phone width with the longest
   real heading: no clipped text, no sideways scroll, no control out of
@@ -657,6 +694,9 @@ where a wrong guess is expensive to undo:
 - a page they clearly need can't be inferred;
 - how people get in touch is not in the brief (`site.contact`, step 4):
   an invented one is worse than none;
+- any fact the main action needs is not in the brief (step 7, "Facts
+  before the build"): a go-ahead without them gets one more question
+  naming each, not a site of stand-ins;
 - the brief asks for something the theme leaves to plugins (forms, shop,
   booking engine, SEO, analytics, consent).
 

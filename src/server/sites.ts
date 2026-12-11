@@ -326,13 +326,21 @@ after the design (\`studio design --answers=design/answers.json
 --sketch=t3\` for \`t3\`). Bench shows \`design/<that id>.html\` as it
 lands, and beside it the run's \`PROPOSAL.md\`: write there, in plain
 words, what the proposal is, what you assumed, and a \`## Questions\`
-section with only what you need from the owner to build. Once they say
-yes, \`studio design --answers=design/answers.json\` applies it
+section with only what you need from the owner to build: always every
+fact the main action needs (a date, hours, prices, an address, how to get
+in touch) that the brief does not give. A go-ahead without those answers
+gets one more question naming each, never a site that says "coming soon"
+(the playbook, "Facts before the build"). Once they say yes,
+\`studio design --answers=design/answers.json\` applies it
 (\`design/design.json\` \`status: "set"\`). Build the blocks and pages it
 needs in \`theme/\`, and run \`studio check\` (the theme's own check, then
 the design against \`design/design.json\`) until it passes. Then Bench
 lets the owner run the site in a local WordPress and download the theme
 as a zip.
+
+Commit in \`theme/\` on its current branch without relying on the
+owner's git setup (signing, hooks), as Bench does:
+\`git add -A && git -c commit.gpgsign=false commit --no-gpg-sign --no-verify -m "..."\`.
 `;
 }
 

@@ -228,7 +228,15 @@ export function studioRoutes( ctx: BenchContext ): Hono {
 	app.get( '/:seed/export', ( c ) => {
 		const found = session( ctx, c );
 		const name = `studio-pack-${ found.record!.seed }`;
-		const zip = studioPack( found.summary.dir, name );
+		// A site's run sits in <site>/designs/design-studio-<seed>; its pick is <site>/design.
+		const design = path.join( found.summary.dir, '..', '..', 'design' );
+		let picked = false;
+		try {
+			picked = Number( JSON.parse( fs.readFileSync( path.join( design, 'pick.json' ), 'utf8' ) ).seed ) === Number( found.record!.seed );
+		} catch {
+			// not a site's run, or nothing picked yet
+		}
+		const zip = studioPack( found.summary.dir, name, picked ? design : undefined );
 		return c.body( new Uint8Array( zip ), 200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${ name }.zip"` } );
 	} );
 

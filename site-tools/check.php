@@ -8,8 +8,9 @@
  * token name the blocks read, the parts and home page against the seed,
  * the rules for a site of its own (lib.php, site_problems()), no reference
  * block copied and renamed, the distance from the boilerplate
- * (baseline.json), and no `[design: ...]` stub or `[write: ...]`
- * placeholder left.
+ * (baseline.json), no `[design: ...]` stub or `[write: ...]`
+ * placeholder left, and no copy standing in for a fact the owner has not
+ * given ("Date coming soon").
  *
  *     php check.php [--site=DIR]
  *
@@ -218,6 +219,39 @@ foreach ( $files( '#^pages/.+\.(php|html|md)$#' ) as $path ) {
 	}
 }
 
+// A number written in a page (`lit="2"`) is stored by Blockstudio as a JSON
+// number, and the boilerplate's Blocks\text() up to v0.15.1 reads only
+// strings, so the block sees an empty field and silently falls back to its
+// default. Until the theme's text() reads numbers, a numeric page attribute
+// is a bug.
+$blocks_helpers = (string) @file_get_contents( "$root/inc/blocks.php" );
+if ( preg_match( '/function\s+text\s*\(.*?\n}/s', $blocks_helpers, $text_fn ) && ! str_contains( $text_fn[0], 'is_int' ) ) {
+	foreach ( $files( '#^(pages|parts)/.+\.(php|html)$#' ) as $path ) {
+		if ( preg_match_all( '/<bs:' . preg_quote( $ns, '/' ) . '-([a-z0-9-]+)\b[^>]*?\s([a-zA-Z]+)="(-?\d+(?:\.\d+)?)"/', (string) file_get_contents( $path ), $numeric, PREG_SET_ORDER ) ) {
+			foreach ( $numeric as [ , $block_name, $attr, $value ] ) {
+				$fail( $path, "passes $attr=\"$value\" to $block_name: Blockstudio stores it as a number, and this theme's Blocks\\text() in inc/blocks.php reads only strings, so the block gets an empty $attr. Make text() return (string) \$value for an int or float." );
+			}
+		}
+	}
+}
+
+// Copy standing in for a fact the owner has not given ("Date coming soon",
+// "TBA"). The site's words: its pages, parts and its own blocks' templates
+// and field defaults. The stylebook is the owner's sample sheet and is left out.
+$stand_in_files = array_merge(
+	$files( '#^pages/(?!stylebook/).+\.(php|html|md)$#' ),
+	$files( '#^parts/[^/]+/index\.php$#' ),
+	array_filter(
+		$files( '#^blockstudio/[^/]+/(index\.php|block\.json)$#' ),
+		static fn ( string $path ): bool => ! in_array( basename( dirname( $path ) ), Bench\Design\STRUCTURAL, true )
+	)
+);
+foreach ( $stand_in_files as $path ) {
+	$stand_ins = Bench\Design\stand_ins( (string) file_get_contents( $path ) );
+	if ( $stand_ins ) {
+		$fail( $path, 'stands in for a fact the owner has not given ("' . implode( '", "', $stand_ins ) . '"). Ask the owner for it (the playbook, "Facts before the build"); until they give it, leave it out of the site rather than say it is missing. A page whose point is that fact is not built yet.' );
+	}
+}
 
 if ( $errors ) {
 	fwrite( STDERR, implode( "\n", $errors ) . "\n\n" . count( $errors ) . " design problem(s).\n" );

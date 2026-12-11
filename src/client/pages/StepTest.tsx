@@ -92,7 +92,7 @@ export function TestPanel( { detail, preview, onBack }: { detail: StudioDetail; 
 						</Button>
 					) }
 				</div>
-				{ p.state === 'starting' && <p className="mt-2 text-sm text-stone-600">{ p.detail }</p> }
+				{ ( p.state === 'starting' || p.state === 'stopped' ) && p.detail && <p className="mt-2 text-sm text-stone-600">{ p.detail }</p> }
 				{ p.state === 'ready' && <p className="mt-3 text-xs leading-relaxed text-stone-500">At { p.url }. WordPress admin signs you in with a one-time link from Cove. Press Update pages after Claude adds or changes a page.</p> }
 				{ p.state === 'failed' && (
 					<div className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-900">
